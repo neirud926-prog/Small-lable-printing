@@ -12,11 +12,12 @@ import { invoke }       from '@tauri-apps/api/core'
 import * as XLSX        from 'xlsx'
 import {
   getDataPaths, saveDrugs, saveItemLocations, saveGtinMap, getDrugs,
-  saveMobileShelf, saveEV54Drugs, saveStockReport,
+  saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot,
 } from './storage'
 import { extractMobileShelf, extractEV54Drugs } from './excelImporter'
 import { isTauri }      from './tauriStorage'
-import { parseStockReport, stockReportErrorText } from './stockReport'
+import { parseStockReport, stockReportErrorText, summariseItems } from './stockReport'
+import { stockSnapshot } from './expiryList'
 
 // ── PHQ .txt parser ───────────────────────────────────────────────────────────
 // Hospital system exports tab-separated rows: col[0]=itemCode, col[1]=name,
@@ -174,6 +175,7 @@ export async function refreshSource(key, path) {
         if (!parsed.ok) return { key, loaded: false, reason: stockReportErrorText(parsed.errors) }
         const { reportDate, reportDateText, lots } = parsed
         saveStockReport({ reportDate, reportDateText, file, refreshedAt: new Date().toISOString(), lots })
+        saveStockSnapshot(stockSnapshot(summariseItems(lots, reportDate), reportDate))
         return { key, loaded: true, count: lots.length, reportDate, file }
       }
       default:

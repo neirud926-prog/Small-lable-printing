@@ -26,12 +26,22 @@ A **Lot** with fewer than 30 **Weeks to Expiry**, expired Lots included. Shown i
 A **Lot** with at least 30 but fewer than 40 **Weeks to Expiry**. Shown in orange.
 
 **Item Expiry Status**:
-An item's status from its earliest-expiring **Lot**: **Short Expiry**, **Near Expiry**, or neither.
+An item's status from its longest-expiry **Lot**: **Short Expiry**, **Near Expiry**, or neither. An item is short only when every one of its Lots is.
+
+**Expiry List**:
+The items whose **Item Expiry Status** is under 30 weeks (or under 40), as shown on the **Dashboard** card and printed as the Short Expiry Report.
+
+**Printed List**:
+The last **Expiry List** printed for each week limit, kept to compare the next one against.
+
+**Removed Item**:
+An item on an earlier **Expiry List** (a **Printed List** or an earlier **Stock Report**'s) that is not on the current one: either no longer in stock, or now holding a **Lot** past the limit.
+_Avoid_: dropped, cleared
 
 ## Screens
 
 **Dashboard**:
-The start page. It holds the **Short Expiry** and **Near Expiry** cards, the **Expiry Filter** and the **Item Enquiry**.
+The start page. It holds the **Expiry List** card, the **Expiry Filter** and the **Item Enquiry**.
 _Avoid_: home, Drug Enquiry page
 
 **Expiry Filter**:

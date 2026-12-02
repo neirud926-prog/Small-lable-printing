@@ -130,8 +130,8 @@ export default function ItemEnquiry({ items }) {
               const days = getExpAfterOpenDays(code)
               const item = items.get(code) || null
               const longestLot = item?.longest || null
-              const earliestLotStatus = item ? STATUS_STYLE[item.status] : null
-              const rowStyle = earliestLotStatus ? { background: earliestLotStatus.background } : undefined
+              const itemStatus = item ? STATUS_STYLE[item.status] : null
+              const rowStyle = itemStatus ? { background: itemStatus.background } : undefined
               return (
                 <tr key={`${code}-${i}`} style={rowStyle}>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{d.itemCode}</td>
@@ -147,12 +147,12 @@ export default function ItemEnquiry({ items }) {
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
                     {longestLot ? (
                       <span>
-                        {earliestLotStatus && (
-                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: earliestLotStatus.color, marginRight: 4 }}>⚠</span>
+                        {itemStatus && (
+                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: itemStatus.color, marginRight: 4 }}>⚠</span>
                         )}
                         <b>{fmtDDMMMYYYY(longestLot.expDate)}</b>
                         {item.lotCount > 1 && (
-                          <span style={{ marginLeft: 6, fontSize: 11, color: earliestLotStatus?.color || 'var(--text-subtle)' }}>+{item.lotCount - 1} lots</span>
+                          <span style={{ marginLeft: 6, fontSize: 11, color: itemStatus?.color || 'var(--text-subtle)' }}>+{item.lotCount - 1} lots</span>
                         )}
                         <div style={{ fontSize: 10, color: 'var(--text-subtle)', marginTop: 2 }}>
                           {longestLot.lot ? `lot ${longestLot.lot} · ` : ''}{longestLot.qty} {longestLot.uom}

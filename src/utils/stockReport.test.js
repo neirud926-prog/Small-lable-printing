@@ -74,6 +74,9 @@ describe('parseStockReport', () => {
   })
 })
 
+const TODAY = '2026-12-02'
+const weeksFrom = weeks => new Date(Date.UTC(2026, 11, 2 + 7 * weeks)).toISOString().slice(0, 10)
+
 describe('expiry status', () => {
   it('counts weeks from today', () => {
     expect(weeksToExpiry('2026-12-09', '2026-12-02')).toBe(1)
@@ -88,26 +91,28 @@ describe('expiry status', () => {
     expect(expiryStatus(40)).toBe(null)
   })
 
-  it('takes an item\'s status from its earliest lot and shows its longest lot', () => {
+  it('takes an item\'s status from its longest lot: short only when every lot is', () => {
     const lots = [
-      { itemCode: 'A', name: 'A', lot: 'late', expDate: '2028-01-01' },
-      { itemCode: 'A', name: 'A', lot: 'soon', expDate: '2027-03-01' },
-      { itemCode: 'B', name: 'B', lot: 'b', expDate: '2027-08-01' },
-      { itemCode: 'C', name: 'C', lot: 'c', expDate: '2029-01-01' },
+      { itemCode: 'BOTH', name: 'TWO LOTS', lot: 'w10', expDate: weeksFrom(10) },
+      { itemCode: 'BOTH', name: 'TWO LOTS', lot: 'w31', expDate: weeksFrom(31) },
+      { itemCode: 'ONE', name: 'ONE LOT', lot: 'w10', expDate: weeksFrom(10) },
+      { itemCode: 'NEAR', name: 'NEAR', lot: 'w35', expDate: weeksFrom(35) },
+      { itemCode: 'FINE', name: 'FINE', lot: 'w50', expDate: weeksFrom(50) },
     ]
-    const items = summariseItems(lots, '2026-12-02')
-    const a = items.get('A')
-    expect([a.earliest.lot, a.longest.lot, a.lotCount, a.status]).toEqual(['soon', 'late', 2, 'short'])
-    expect(items.get('B').status).toBe('near')
-    expect(items.get('C').status).toBe(null)
-    expect(itemsExpiringWithin(items, 30).map(i => i.itemCode)).toEqual(['A'])
-    expect(itemsExpiringWithin(items, 40).map(i => i.itemCode)).toEqual(['A', 'B'])
+    const items = summariseItems(lots, TODAY)
+    const both = items.get('BOTH')
+    expect([both.earliest.lot, both.longest.lot, both.lotCount, both.status]).toEqual(['w10', 'w31', 2, 'near'])
+    expect(items.get('ONE').status).toBe('short')
+    expect(items.get('NEAR').status).toBe('near')
+    expect(items.get('FINE').status).toBe(null)
+    expect(itemsExpiringWithin(items, 30).map(i => i.itemCode)).toEqual(['ONE'])
+    expect(itemsExpiringWithin(items, 40).map(i => i.itemCode)).toEqual(['ONE', 'BOTH', 'NEAR'])
   })
 
-  it('finds 74 red and 63 orange items in the sample on its report date', () => {
+  it('finds 55 items under 30 weeks and 108 under 40 in the sample on its report date', () => {
     const items = summariseItems(parseStockReport(SAMPLE).lots, '2026-12-02')
-    expect(itemsExpiringWithin(items, 30)).toHaveLength(74)
-    expect(itemsExpiringWithin(items, 40)).toHaveLength(74 + 63)
+    expect(itemsExpiringWithin(items, 30)).toHaveLength(55)
+    expect(itemsExpiringWithin(items, 40)).toHaveLength(108)
   })
 })
 

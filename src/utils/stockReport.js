@@ -128,7 +128,7 @@ export function expiryStatus(weeks) {
 
 /**
  * Per item: its earliest and longest Lot, Lot count, and Item Expiry Status
- * (from the earliest Lot). Map keyed by item code.
+ * (from the longest Lot: an item is short only when every Lot is). Map keyed by item code.
  */
 export function summariseItems(lots, today) {
   const items = new Map()
@@ -143,19 +143,18 @@ export function summariseItems(lots, today) {
     if (lot.expDate > item.longest.expDate) item.longest = lot
   }
   for (const item of items.values()) {
-    item.weeks = weeksToExpiry(item.earliest.expDate, today)
+    item.weeks = weeksToExpiry(item.longest.expDate, today)
     item.status = expiryStatus(item.weeks)
   }
   return items
 }
 
-/** Items in a status, earliest expiry first. */
 const ITEM_ORDER = {
-  expiry: (a, b) => a.earliest.expDate.localeCompare(b.earliest.expDate) || a.itemCode.localeCompare(b.itemCode),
+  expiry: (a, b) => a.longest.expDate.localeCompare(b.longest.expDate) || a.itemCode.localeCompare(b.itemCode),
   name: (a, b) => a.name.localeCompare(b.name) || a.itemCode.localeCompare(b.itemCode),
 }
 
-/** Items whose earliest Lot has fewer than `weeks` Weeks to Expiry, sorted by 'expiry' or 'name'. */
+/** Items whose longest Lot has fewer than `weeks` Weeks to Expiry, sorted by 'expiry' or 'name'. */
 export function itemsExpiringWithin(items, weeks, sortBy = 'expiry') {
   return [...items.values()]
     .filter(item => item.weeks < weeks)

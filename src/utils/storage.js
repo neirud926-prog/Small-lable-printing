@@ -55,6 +55,8 @@ const KEYS = {
   GTIN_MAP:        'sml_gtinMap',         // { gtin → itemCode }
   DATA_PATHS:      'sml_dataPaths',
   STOCK_REPORT:    'sml_stockReport',
+  STOCK_HISTORY:   'sml_stockHistory',
+  PRINTED_EXPIRY_LISTS: 'sml_printedExpiryLists',
   COMPUTER_PROFILES: 'sml_computerProfiles', // { COMPUTERNAME → { enableSmallLabel, … } }
 }
 
@@ -324,6 +326,22 @@ export function getStockReport() {
   return load(KEYS.STOCK_REPORT, { reportDate: null, reportDateText: '', file: '', refreshedAt: null, lots: [] })
 }
 export function saveStockReport(report) { save(KEYS.STOCK_REPORT, report) }
+
+const STOCK_HISTORY_DAYS = 60
+/** stockSnapshot()s of past Stock Reports, oldest first, one per report date. */
+export function getStockHistory() { return load(KEYS.STOCK_HISTORY, []) }
+export function saveStockSnapshot(snapshot) {
+  const history = getStockHistory().filter(s => s.reportDate !== snapshot.reportDate)
+  history.push(snapshot)
+  history.sort((a, b) => a.reportDate.localeCompare(b.reportDate))
+  save(KEYS.STOCK_HISTORY, history.slice(-STOCK_HISTORY_DAYS))
+}
+
+/** The last printed expiry list per week limit: { [weeks]: { printedAt, reportDate, items: [{ itemCode, name }] } }. */
+export function getPrintedExpiryLists() { return load(KEYS.PRINTED_EXPIRY_LISTS, {}) }
+export function savePrintedExpiryList(weeks, printed) {
+  save(KEYS.PRINTED_EXPIRY_LISTS, { ...getPrintedExpiryLists(), [weeks]: printed })
+}
 
 // ── COMPUTER PROFILES ─────────────────────────────────────────────────────────
 const ALL_FEATURE_FLAGS = [

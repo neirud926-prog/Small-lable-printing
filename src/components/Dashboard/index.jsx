@@ -1,9 +1,15 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
-import { getDataPaths, getStockReport } from '../../utils/storage'
+import {
+  getDataPaths, getPrintedExpiryLists, getStockHistory, getStockReport,
+  savePrintedExpiryList, saveStockSnapshot,
+} from '../../utils/storage'
 import { refreshSource } from '../../utils/dataLoader'
 import { isTauri } from '../../utils/tauriStorage'
 import { itemsExpiringWithin, NEAR_EXPIRY_WEEKS, SHORT_EXPIRY_WEEKS, summariseItems } from '../../utils/stockReport'
+import {
+  buildExpiryReportHTML, compareLists, fmtDateTime, listFromSnapshot, removedReasonText, stockSnapshot,
+} from '../../utils/expiryList'
 import Icon from '../Icon'
 import ItemEnquiry from './ItemEnquiry'
 import ExpiryFilter from './ExpiryFilter'
@@ -21,11 +27,56 @@ const toggleStyle = active => ({
   color: active ? 'var(--surface, #fff)' : 'var(--text-muted)',
 })
 
-function ExpiryCard({ items, onPick }) {
+function printHtml(html) {
+  const iframe = document.createElement('iframe')
+  iframe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:210mm;height:297mm;border:none;'
+  iframe.srcdoc = html
+  iframe.onload = () => {
+    iframe.contentWindow.focus()
+    iframe.contentWindow.print()
+    setTimeout(() => iframe.remove(), 1000)
+  }
+  document.body.appendChild(iframe)
+}
+
+function compareBases(weeks, report, printedLists) {
+  const printed = printedLists[weeks]
+  const bases = []
+  if (printed) {
+    bases.push({ key: 'printed', label: `the list printed ${fmtDateTime(printed.printedAt)}`, list: printed.items })
+  }
+  for (const snapshot of getStockHistory().slice().reverse()) {
+    if (snapshot.reportDate >= report.reportDate) continue
+    bases.push({ key: snapshot.reportDate, label: `the Stock Report of ${fmtDDMMMYYYY(snapshot.reportDate)}`, list: listFromSnapshot(snapshot, weeks) })
+  }
+  return bases
+}
+
+function ExpiryCard({ items, report, onPick }) {
   const [weeks, setWeeks] = useState(SHORT_EXPIRY_WEEKS)
   const [sortBy, setSortBy] = useState('expiry')
+  const [baseKey, setBaseKey] = useState('')
+  const [printedLists, setPrintedLists] = useState(getPrintedExpiryLists)
   const shown = useMemo(() => itemsExpiringWithin(items, weeks, sortBy), [items, weeks, sortBy])
   const border = STATUS_STYLE[CARD_RANGES.find(r => r.weeks === weeks).status].color
+
+  const bases = useMemo(() => compareBases(weeks, report, printedLists), [weeks, report, printedLists])
+  const base = bases.find(b => b.key === baseKey) || bases[0] || null
+  const comparison = useMemo(() => (base ? compareLists(base.list, shown, items) : null), [base, shown, items])
+  const added = new Set(comparison ? comparison.added.map(i => i.itemCode) : [])
+
+  function print() {
+    const printedAt = new Date().toISOString()
+    printHtml(buildExpiryReportHTML({
+      reportDateText: report.reportDateText, weeks, sortBy, list: shown, comparison, base, printedAt,
+    }))
+    savePrintedExpiryList(weeks, {
+      printedAt, reportDate: report.reportDate,
+      items: shown.map(({ itemCode, name }) => ({ itemCode, name })),
+    })
+    setBaseKey('')
+    setPrintedLists(getPrintedExpiryLists())
+  }
   return (
     <div className="ds-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16, borderTop: `4px solid ${border}` }}>
       <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -41,6 +92,9 @@ function ExpiryCard({ items, onPick }) {
             {label}
           </button>
         ))}
+        <button type="button" className="btn btn-primary btn-sm" style={{ marginLeft: 8 }} onClick={print} disabled={shown.length === 0}>
+          🖨 Print report
+        </button>
       </div>
       <div style={{ maxHeight: 320, overflowY: 'auto', borderTop: '1px solid var(--border)' }}>
         {shown.length === 0 && (
@@ -62,10 +116,40 @@ function ExpiryCard({ items, onPick }) {
             >
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: style.color, minWidth: 64 }}>{item.itemCode}</span>
               <span>{item.name}</span>
-              {item.weeks < 0 && <span style={{ marginLeft: 'auto', fontWeight: 700, color: style.color }}>EXPIRED</span>}
+              <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, fontWeight: 700 }}>
+                {added.has(item.itemCode) && <span style={{ color: 'var(--primary-800, #1e40af)' }}>NEW</span>}
+                {item.weeks < 0 && <span style={{ color: style.color }}>EXPIRED</span>}
+              </span>
             </button>
           )
         })}
+      </div>
+      <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {base ? (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ color: 'var(--text-muted)' }}>Compare with</span>
+              <select value={base.key} onChange={e => setBaseKey(e.target.value)} style={{ fontSize: 12, padding: '2px 6px' }}>
+                {bases.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}
+              </select>
+              <span><b>{comparison.removed.length}</b> removed · <b>{comparison.added.length}</b> new</span>
+            </div>
+            {comparison.removed.length > 0 && (
+              <details>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-muted)' }}>Removed from the list</summary>
+                {comparison.removed.map(r => (
+                  <div key={r.itemCode} style={{ display: 'flex', gap: 10, padding: '2px 0' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, minWidth: 64 }}>{r.itemCode}</span>
+                    <span>{r.name}</span>
+                    <span style={{ marginLeft: 'auto', color: 'var(--text-muted)' }}>{removedReasonText(r)}</span>
+                  </div>
+                ))}
+              </details>
+            )}
+          </>
+        ) : (
+          <span style={{ color: 'var(--text-subtle)' }}>No earlier list to compare with yet — print this list, or import another day's Stock Report.</span>
+        )}
       </div>
     </div>
   )
@@ -81,6 +165,12 @@ export default function Dashboard() {
   const report = useMemo(() => getStockReport(), [version])
   const today = todayISO()
   const items = useMemo(() => summariseItems(report.lots, today), [report, today])
+
+  useEffect(() => {
+    if (report.reportDate && !getStockHistory().some(s => s.reportDate === report.reportDate)) {
+      saveStockSnapshot(stockSnapshot(summariseItems(report.lots, report.reportDate), report.reportDate))
+    }
+  }, [report])
 
   async function load(path) {
     setBusy(true)
@@ -160,7 +250,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {loaded && <ExpiryCard items={items} onPick={pickItem} />}
+      {loaded && <ExpiryCard items={items} report={report} onPick={pickItem} />}
 
       <div className="tabs mb-12" style={{ display: 'inline-flex', width: 'auto' }}>
         <button type="button" className={`tab-btn ${tab === 'enquiry' ? 'active' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setTab('enquiry')}>Item Enquiry</button>

@@ -30,7 +30,9 @@ src/
     batchNumber.js      todayYYMMDD(), formatDateLabel()
     stockReport.js      Stock Report parser + all-or-nothing validation, weeks to expiry, red/orange status
   components/
-    Dashboard/          Start page: one expiry card (under 30 / under 40 weeks, sort by expiry or name; rows red <30, orange 30–40), Item Enquiry tab, Expiry Filter tab
+    Dashboard/          Start page: one expiry card (under 30 / under 40 weeks, sort by expiry or name; rows red <30, orange 30–40;
+                        compare with last printed list or an earlier report; Print report), Item Enquiry tab, Expiry Filter tab
+    expiryList.js       (utils) report snapshots, list comparison (removed / new), printable A4 report HTML
     SmallLabelPrint.jsx Main scan/print page (Standard + Short-Exp tabs)
     Settings.jsx        All label settings + barcode decoder toggle
     Maintenance/
@@ -102,7 +104,9 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 ## Stock Report / Dashboard
 - Settings → Data Sources → Stock Report: a folder (newest `HA__INV_Stock_onhand_with_lot*` file is read) or one file
 - Any failed check refuses the whole file and keeps the previous data
-- Weeks to expiry counted from today; an item's colour comes from its earliest lot
+- Weeks to expiry counted from today; an item's status comes from its LONGEST lot (short only when every lot is)
+- Each import keeps a snapshot (last 60 report dates); Print report saves the printed list per week limit
+- Expiry Filter tab stays lot-level: it lists every lot in the week range, whatever the item's other lots
 - Terms: `GLOSSARY.md`
 
 ## Known patterns / gotchas
