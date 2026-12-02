@@ -23,6 +23,11 @@ on:
 permissions:
   contents: write
 
+# One build at a time: two builds committing release/ binaries at once conflict.
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -165,7 +170,8 @@ jobs:
           for ($i = 1; $i -le $maxAttempts; $i++) {
             Write-Host "── Attempt $i — git status before rebase ──"
             git status --short
-            git pull --rebase --autostash origin main
+            # -X theirs: on a release/ binary conflict keep this build's files (the newer commit).
+            git pull --rebase --autostash -X theirs origin main
             if ($LASTEXITCODE -ne 0) {
               git rebase --abort 2>$null
               git stash pop 2>$null
