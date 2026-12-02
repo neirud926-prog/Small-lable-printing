@@ -101,6 +101,7 @@ export default function SmallLabelPrint({ navigate }) {
   const [error, setError]           = useState('')
   const [success, setSuccess]       = useState(false)
   const inputRef   = useRef(null)
+  const lotRef     = useRef(null)
   const shortExpRef = useRef(null)
 
   useEffect(() => {
@@ -112,18 +113,10 @@ export default function SmallLabelPrint({ navigate }) {
     setDrugName(''); setIpop(''); setLot(''); setExp(''); setItemCode(''); setError('')
   }
 
-  const autoPrintLabel = (drug, ipopType, lotVal, expVal) => {
-    const html = buildSmallLabelHTML(drug.name, ipopType, lotVal || '', expVal || '', drug.itemCode, settings)
-    printLabel(html, 1, settings)
-    setSuccess(true)
-    setTimeout(() => setSuccess(false), 1500)
-    // Clear for next scan
-    setTimeout(() => {
-      clearLabel()
-      setInput('')
-      inputRef.current?.focus()
-    }, 400)
-  }
+  // OP labels wait for the lot: put the cursor in the Lot field, scanned lot selected.
+  useEffect(() => {
+    if (ipop === 'OP' && drugName) lotRef.current?.select()
+  }, [ipop, drugName, itemCode])
 
   const resolveLabel = (code, ipopType, lotVal, expVal) => {
     const drug = findDrugByCode(code)
@@ -137,16 +130,8 @@ export default function SmallLabelPrint({ navigate }) {
     setLot(lotVal || '')
     setExp(expVal || '')
     setError('')
-
-    // Auto-print policy:
-    //   OP labels — auto-print as soon as the item code resolves (lot may be
-    //     blank; OP carries no expiry).
-    //   IP labels — NEVER auto-print. Always open the form so the user can
-    //     review / edit / fill in Lot and Use Before. Blank values are
-    //     allowed; the printed label will show an underline placeholder.
-    if (ipopType === 'OP') {
-      autoPrintLabel(drug, ipopType, lotVal, expVal)
-    }
+    // Nothing auto-prints: the form opens so the user can enter or correct the
+    // Lot (and Use Before on IP). Blank values print as an underline.
   }
 
   const classify = (raw) => classifyScannedInput(raw, settings.barcodeMethod || 'gs1')
@@ -308,7 +293,7 @@ export default function SmallLabelPrint({ navigate }) {
                     autoFocus
                   />
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    6-char code → OP auto-prints · GTIN barcode → IP/OP selection · 13-char IP barcode → IP form (review Lot &amp; Use Before before printing)
+                    6-char code → OP form (enter Lot, then Enter prints) · GTIN barcode → IP/OP selection · 13-char IP barcode → IP form (review Lot &amp; Use Before before printing)
                   </div>
                 </div>
 
@@ -355,22 +340,23 @@ export default function SmallLabelPrint({ navigate }) {
                         </div>
                       )}
                       {ipop !== 'IP' && exp && <div style={{ fontSize: 13, marginTop: 4 }}>Use before: <strong>{exp}</strong></div>}
-                      {ipop === 'IP' ? (
-                        <div style={{ marginTop: 8 }}>
-                          <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 3 }}>
-                            Lot / batch number {(!lot || lot === 'na----') && <span style={{ color: 'var(--danger)' }}>(blank → printed as underline)</span>}
-                          </label>
-                          <input
-                            className="form-input"
-                            style={{ width: 200, fontSize: 13, fontFamily: 'monospace' }}
-                            placeholder="Type the lot / batch number (or leave blank for underline)"
-                            value={lot && lot !== 'na----' ? lot : ''}
-                            onChange={e => setLot(e.target.value)}
-                          />
-                        </div>
-                      ) : (
-                        lot && lot !== 'na----' && <div style={{ fontSize: 13 }}>Batch: <strong>{lot}</strong></div>
-                      )}
+                      <div style={{ marginTop: 8 }}>
+                        <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 3 }}>
+                          Lot / batch number {(!lot || lot === 'na----') && <span style={{ color: 'var(--danger)' }}>(blank → printed as underline)</span>}
+                        </label>
+                        <input
+                          ref={lotRef}
+                          className="form-input"
+                          style={{ width: 200, fontSize: 13, fontFamily: 'monospace' }}
+                          placeholder="Type the lot / batch number (or leave blank for underline)"
+                          value={lot && lot !== 'na----' ? lot : ''}
+                          onChange={e => setLot(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Tab' && ipop === 'OP') e.preventDefault()
+                            if (e.key === 'Enter' && ipop === 'OP') handlePrint()
+                          }}
+                        />
+                      </div>
                       <div style={{ marginTop: 16 }}>
                         <button className="btn btn-primary" onClick={handlePrint}>🖨 Print Label</button>
                         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={clearLabel}>Clear</button>

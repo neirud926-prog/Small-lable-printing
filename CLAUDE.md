@@ -65,10 +65,10 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 - Used when GS1 parser returns null, or when user switches to "Legacy" in Settings
 
 ## Label logic (SmallLabelPrint.jsx)
-- **6-char input** → OP label (no expiry)
+- **6-char input** → OP label (no expiry); nothing auto-prints: cursor goes to the Lot field, Enter prints (blank lot → underline)
 - **GTIN barcode** → IP/OP modal → look up item code via GTIN map → resolve drug
   - IP: prints batch + expiry from barcode (user can edit expiry if blank)
-  - OP: prints batch only — expiry field is always empty
+  - OP: Lot field pre-filled from the barcode, Enter prints — expiry is always empty
 - **13-char IP barcode** → IP label, item code = chars 5-10
 - Expiry input accepts `DDMMYYYY` (auto-formats to `DD-Mon-YYYY`)
 
