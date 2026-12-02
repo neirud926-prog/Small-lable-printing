@@ -846,13 +846,33 @@ export default function Settings({ navigate }) {
                 disabled={!isTauri()} style={{ marginTop: 2 }} />
               <div>
                 <div style={{ fontWeight: 600 }}>
-                  🖨️ Silent print (PowerShell + System.Drawing)
+                  🖨️ Silent print
                   {!isTauri() && (
                     <span style={{ fontSize: 11, color: 'var(--warning)', marginLeft: 8, fontWeight: 500 }}>Desktop app only</span>
                   )}
                 </div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>Prints straight to the printer above with no dialog.</div>
               </div>
             </label>
+            {settings.silentPrint && isTauri() && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8, marginLeft: 12, fontSize: 13 }}>
+                {[
+                  { value: 'webview',    label: 'WebView2 (recommended)', desc: 'Small labels print exactly as the preview. No window opens.' },
+                  { value: 'powershell', label: 'PowerShell (legacy)',    desc: 'The old System.Drawing method. Kept for one release in case WebView2 printing has a problem.' },
+                ].map(opt => (
+                  <label key={opt.value} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
+                    <input type="radio" name="silentPrintMethod" value={opt.value}
+                      checked={(settings.silentPrintMethod || 'webview') === opt.value}
+                      onChange={() => set('silentPrintMethod', opt.value)}
+                      style={{ marginTop: 3 }} />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{opt.label}</div>
+                      <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{opt.desc}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Barcode Decoder */}

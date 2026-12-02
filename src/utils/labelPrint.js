@@ -126,11 +126,26 @@ function _enqueueSilent(labelHTML, settings) {
   const css = buildPageCSS(settings)
   const printerName = settings.printerName || ''
 
-  // ── Native path (no browser required) ──────────────────────────────────────
-  // Parse the small-label HTML to extract the raw fields, then invoke the
-  // PowerShell / System.Drawing command.  Falls back to the browser path if
-  // the HTML doesn't look like a small label or native printing fails.
+  // Small labels print through a hidden WebView2 window (ADR 0002), or through
+  // PowerShell / System.Drawing when the legacy method is chosen in Settings.
+  // Anything else, or a failed PowerShell print, goes to the browser path.
   const fields = _parseSmallLabelFields(labelHTML, settings)
+
+  if (fields && settings.silentPrintMethod !== 'powershell') {
+    _printQueue = _printQueue.then(() =>
+      invoke('print_label_webview', {
+        html: buildFullPageHTML(labelHTML, settings),
+        printerName,
+        widthMm: w,
+        heightMm: h,
+      }).catch(e => {
+        const msg = typeof e === 'string' ? e : (e?.message || 'Print failed. Check printer connection.')
+        console.error('[labelPrint] WebView2 print error:', msg)
+        window.dispatchEvent(new CustomEvent('sml:print-error', { detail: msg }))
+      })
+    )
+    return
+  }
 
   _printQueue = _printQueue.then(async () => {
     if (fields) {

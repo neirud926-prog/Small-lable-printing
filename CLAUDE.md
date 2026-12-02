@@ -14,7 +14,7 @@ Target: Windows pharmacy workstations.
 |---|---|
 | UI | React 18 + Vite, `src/` |
 | Desktop shell | Tauri 2.x, `src-tauri/` |
-| Printing | PowerShell + `System.Drawing` (GDI), invoked via `src-tauri/src/lib.rs` |
+| Printing | Small label: hidden WebView2 silent print (`src-tauri/src/printing.rs`, ADR 0002). Other labels: PowerShell + `System.Drawing` (GDI) in `src-tauri/src/lib.rs`, run with no console window |
 | Drug data | localStorage (imported from Excel via Maintenance page) |
 | GTIN lookup | MS Access `.accdb` via OleDb in PowerShell |
 | Settings | localStorage, defaults in `src/utils/storage.js` |
@@ -33,7 +33,8 @@ src/
     Maintenance/
       index.jsx         Tab host (Import, ExpAfterOpen, GTIN viewer)
       GtinViewer.jsx    Read-only GTIN → ItemCode table loaded from Access DB
-src-tauri/src/lib.rs    Rust commands: print_label, query_gtin_db, open_file_dialog
+src-tauri/src/lib.rs    Rust commands: print_label_webview, print_label_powershell, query_gtin_db, …
+src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printing-App)
 ```
 
 ## Default label settings (src/utils/storage.js)
@@ -77,7 +78,11 @@ src-tauri/src/lib.rs    Rust commands: print_label, query_gtin_db, open_file_dia
 - PowerShell reader key: `$reader["Item Code"]`
 - `normaliseGtin()` pads short GTINs (EAN-13 etc.) to 14 digits before lookup
 
-## Print (PowerShell / GDI)
+## Print
+- Settings → Silent print → method: WebView2 (default) | PowerShell (legacy, remove after one release)
+- Check Rust for Windows here with `cargo check --target x86_64-pc-windows-msvc` in `src-tauri`
+
+### PowerShell / GDI (legacy small label, recon / GTIN labels)
 - Expiry line: bold font
 - Bat. No. underline: uses `MeasureString()` for accurate `x` position
 - Label padding defaults: all 0 mm

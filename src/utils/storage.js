@@ -247,7 +247,8 @@ export function getSettings() {
     printerName:     'Thermal GX420t - PMS',
     maintenancePin:  'NLTH',
     showPrintDialog: true,
-    silentPrint:     false,   // Tauri only — bypasses print dialog via Edge kiosk mode
+    silentPrint:     false,   // Tauri only — prints with no dialog
+    silentPrintMethod: 'webview', // 'webview' (hidden WebView2) | 'powershell' (legacy GDI, one release only)
     phqDatabasePath: '',
     // Label dimensions (mm)
     labelWidth:      34.4,

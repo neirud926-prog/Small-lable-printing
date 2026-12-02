@@ -2,6 +2,8 @@ use std::process::Command;
 use std::sync::Mutex;
 use tauri::command;
 
+mod printing;
+
 // ── Print serialization lock ───────────────────────────────────────────────────
 // Ensures that concurrent label prints never interleave their printer-switch
 // operations.  One job runs to completion before the next one begins.
@@ -9,8 +11,21 @@ static PRINT_LOCK: Mutex<()> = Mutex::new(());
 
 // ── PowerShell helpers ────────────────────────────────────────────────────────
 
+/// A PowerShell command that runs without opening a console window.
+fn powershell() -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new("powershell");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 fn ps_run(script: &str) -> std::io::Result<std::process::Output> {
-    Command::new("powershell")
+    powershell()
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -432,7 +447,7 @@ fn print_reconstitution_label_powershell(
     std::fs::write(&script_path, script.as_bytes())
         .map_err(|e| format!("Failed to write print script: {}", e))?;
 
-    let out = Command::new("powershell")
+    let out = powershell()
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -567,7 +582,7 @@ fn print_gtin_label(
     std::fs::write(&script_path, script.as_bytes())
         .map_err(|e| format!("Failed to write GTIN print script: {}", e))?;
 
-    let out = Command::new("powershell")
+    let out = powershell()
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -705,7 +720,7 @@ fn print_label_powershell(
     std::fs::write(&script_path, script.as_bytes())
         .map_err(|e| format!("Failed to write print script: {}", e))?;
 
-    let out = Command::new("powershell")
+    let out = powershell()
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -855,6 +870,18 @@ html, body {{ width: {w}mm; height: {h}mm; overflow: hidden; }}
     Ok(())
 }
 
+/// Print a full label HTML page silently through a hidden WebView2 window.
+#[command]
+async fn print_label_webview(
+    app: tauri::AppHandle,
+    html: String,
+    printer_name: String,
+    width_mm: f64,
+    height_mm: f64,
+) -> Result<(), String> {
+    printing::print_html(app, html, printer_name, width_mm, height_mm).await
+}
+
 /// Read any file as raw bytes — used by JS to pass binary (e.g. .xls) to SheetJS.
 #[command]
 fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
@@ -903,7 +930,7 @@ try {{
         path = safe_path
     );
 
-    let output = Command::new("powershell")
+    let output = powershell()
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -956,6 +983,7 @@ pub fn run() {
             read_binary_file,
             query_gtin_db,
             print_label_html,
+            print_label_webview,
             print_label_powershell,
             print_reconstitution_label_powershell,
             print_gtin_label,
