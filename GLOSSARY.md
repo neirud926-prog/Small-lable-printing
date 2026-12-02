@@ -1,0 +1,42 @@
+# RxStation
+
+Pharmacy workstation app: prints small dispensing labels and shows what is in the Main Store, including stock that will expire soon.
+
+## Stock and expiry
+
+**Stock Report**:
+The "HA: INV Stock onhand with lot details" export for Org NL0, Subinventory NL0-S-MAIN, listing every **Lot** in the Main Store.
+_Avoid_: onhand file, Stock Onhand.xlsx, ps1 file
+
+**Report Date**:
+The date and time the **Stock Report** was run, from its second line.
+_Avoid_: G1 date, source date
+
+**Lot**:
+One batch of one item in the **Stock Report**, with its own expiry date and quantity. An item can have several Lots.
+_Avoid_: batch (on the Stock Report), row
+
+**Weeks to Expiry**:
+Days from today to a **Lot**'s expiry date, divided by 7. Negative when the Lot has expired.
+
+**Short Expiry**:
+A **Lot** with fewer than 30 **Weeks to Expiry**, expired Lots included. Shown in red.
+
+**Near Expiry**:
+A **Lot** with at least 30 but fewer than 40 **Weeks to Expiry**. Shown in orange.
+
+**Item Expiry Status**:
+An item's status from its earliest-expiring **Lot**: **Short Expiry**, **Near Expiry**, or neither.
+
+## Screens
+
+**Dashboard**:
+The start page. It holds the **Short Expiry** and **Near Expiry** cards, the **Expiry Filter** and the **Item Enquiry**.
+_Avoid_: home, Drug Enquiry page
+
+**Expiry Filter**:
+A table of **Lots** whose **Weeks to Expiry** fall in a range the user sets.
+
+**Item Enquiry**:
+Search by item code or name, showing location, stock expiry and expiry after opening.
+_Avoid_: Drug Enquiry
