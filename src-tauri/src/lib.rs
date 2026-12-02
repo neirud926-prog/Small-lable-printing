@@ -11,7 +11,6 @@ static PRINT_LOCK: Mutex<()> = Mutex::new(());
 
 // ── PowerShell helpers ────────────────────────────────────────────────────────
 
-/// A PowerShell command that runs without opening a console window.
 fn powershell() -> Command {
     #[allow(unused_mut)]
     let mut cmd = Command::new("powershell");
@@ -870,7 +869,6 @@ html, body {{ width: {w}mm; height: {h}mm; overflow: hidden; }}
     Ok(())
 }
 
-/// Print a full label HTML page silently through a hidden WebView2 window.
 #[command]
 async fn print_label_webview(
     app: tauri::AppHandle,
@@ -889,7 +887,7 @@ fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
 }
 
 /// Read the Stock Report at `path`. When `path` is a folder, read the most recently
-/// modified file in it whose name starts with `prefix` (the report's name carries its date).
+/// modified file in it whose name starts with `prefix`.
 /// Returns the file actually read and its text.
 #[command]
 fn read_stock_report(path: String, prefix: String) -> Result<(String, String), String> {

@@ -14,11 +14,12 @@ export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
   const [maxWeeks, setMaxWeeks] = useState(String(NEAR_EXPIRY_WEEKS))
   const [query, setQuery] = useState('')
 
-  // A card pick shows every lot of that item, whatever the week range.
-  const rows = useMemo(() => lotsInWeekRange(lots, today, itemCode
-    ? { itemCode }
-    : { minWeeks: weeksOrNull(minWeeks), maxWeeks: weeksOrNull(maxWeeks), query }),
-  [lots, today, itemCode, minWeeks, maxWeeks, query])
+  const rows = useMemo(() => {
+    const pickedItemIgnoresWeekRange = itemCode
+      ? { itemCode }
+      : { minWeeks: weeksOrNull(minWeeks), maxWeeks: weeksOrNull(maxWeeks), query }
+    return lotsInWeekRange(lots, today, pickedItemIgnoresWeekRange)
+  }, [lots, today, itemCode, minWeeks, maxWeeks, query])
 
   return (
     <div>

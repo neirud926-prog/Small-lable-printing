@@ -53,8 +53,8 @@ const KEYS = {
   MOBILE_SHELF:    'sml_mobileShelf',     // { itemCode → bin string } (EV54 refill stock)
   EV54_DRUGS:      'sml_ev54Drugs',       // [{ itemCode, name, evLocator }]
   GTIN_MAP:        'sml_gtinMap',         // { gtin → itemCode }
-  DATA_PATHS:      'sml_dataPaths',       // { phq, location, mobileShelf, ev54Drugs, gtin, stockReport } file paths
-  STOCK_REPORT:    'sml_stockReport',     // { reportDate, reportDateText, file, refreshedAt, lots: [...] } – every Lot
+  DATA_PATHS:      'sml_dataPaths',
+  STOCK_REPORT:    'sml_stockReport',
   COMPUTER_PROFILES: 'sml_computerProfiles', // { COMPUTERNAME → { enableSmallLabel, … } }
 }
 
@@ -246,8 +246,8 @@ export function getSettings() {
     printerName:     'Thermal GX420t - PMS',
     maintenancePin:  'NLTH',
     showPrintDialog: true,
-    silentPrint:     false,   // Tauri only — prints with no dialog
-    silentPrintMethod: 'webview', // 'webview' (hidden WebView2) | 'powershell' (legacy GDI, one release only)
+    silentPrint:     false,
+    silentPrintMethod: 'webview',
     phqDatabasePath: '',
     // Label dimensions (mm)
     labelWidth:      34.4,
@@ -311,7 +311,6 @@ const DEFAULT_DATA_PATHS = {
   mobileShelf: '',
   ev54Drugs:   '',
   gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
-  // A folder: the newest Stock Report file in it is read (its name carries the date).
   stockReport: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand',
 }
 export function getDataPaths() {
@@ -321,16 +320,12 @@ export function saveDataPaths(paths) {
   return save(KEYS.DATA_PATHS, { ...getDataPaths(), ...paths })
 }
 
-// ── STOCK REPORT ──────────────────────────────────────────────────────────────
-// Every Lot from the last Stock Report imported (docs/adr/0001).
 export function getStockReport() {
   return load(KEYS.STOCK_REPORT, { reportDate: null, reportDateText: '', file: '', refreshedAt: null, lots: [] })
 }
 export function saveStockReport(report) { save(KEYS.STOCK_REPORT, report) }
 
 // ── COMPUTER PROFILES ─────────────────────────────────────────────────────────
-// Per-workstation feature access. NLTPMS0010 = full access; other machines get
-// the Dashboard only unless the session is unlocked with the admin PIN.
 const ALL_FEATURE_FLAGS = [
   'enableSmallLabel', 'enableReconstitution', 'enableEV54Tools',
   'enableAbxTab', 'enableExtempTab', 'enablePrepackTab',

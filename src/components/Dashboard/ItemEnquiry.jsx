@@ -4,7 +4,6 @@ import { classifyScannedInput, resolveScannedGtin } from '../../utils/barcodeDec
 import Icon from '../Icon'
 import { addDaysISO, fmtDDMMMYYYY, STATUS_STYLE } from './expiryUi'
 
-// `items`: summariseItems() of the Stock Report, keyed by item code.
 export default function ItemEnquiry({ items }) {
   const [q, setQ]             = useState('')
   const [days, setDays]       = useState('')
@@ -34,8 +33,6 @@ export default function ItemEnquiry({ items }) {
   const filtered = useMemo(() => {
     const v = q.trim().toUpperCase()
     if (!v) return drugs.slice(0, 200)
-    // A scanned Internal GTIN (Tiny 2D Code Print ADR-0002) names its item directly — show just
-    // that item. Anything else searches as before.
     const scan = classifyScannedInput(q, barcodeMethod)
     if (scan.kind === 'gtin') {
       const r = resolveScannedGtin(scan, { isItemCode: code => drugCodes.has(code), allowLastSix: false })
@@ -132,10 +129,9 @@ export default function ItemEnquiry({ items }) {
               const loc  = getItemLocation(code) || '—'
               const days = getExpAfterOpenDays(code)
               const item = items.get(code) || null
-              const s    = item?.longest || null
-              // Coloured by the earliest Lot, like the cards; the date shown is the longest Lot.
-              const status = item ? STATUS_STYLE[item.status] : null
-              const rowStyle = status ? { background: status.background } : undefined
+              const longestLot = item?.longest || null
+              const earliestLotStatus = item ? STATUS_STYLE[item.status] : null
+              const rowStyle = earliestLotStatus ? { background: earliestLotStatus.background } : undefined
               return (
                 <tr key={`${code}-${i}`} style={rowStyle}>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{d.itemCode}</td>
@@ -149,17 +145,17 @@ export default function ItemEnquiry({ items }) {
                     }}>{loc}</span>
                   </td>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-                    {s ? (
+                    {longestLot ? (
                       <span>
-                        {status && (
-                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: status.color, marginRight: 4 }}>⚠</span>
+                        {earliestLotStatus && (
+                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: earliestLotStatus.color, marginRight: 4 }}>⚠</span>
                         )}
-                        <b>{fmtDDMMMYYYY(s.expDate)}</b>
+                        <b>{fmtDDMMMYYYY(longestLot.expDate)}</b>
                         {item.lotCount > 1 && (
-                          <span style={{ marginLeft: 6, fontSize: 11, color: status?.color || 'var(--text-subtle)' }}>+{item.lotCount - 1} lots</span>
+                          <span style={{ marginLeft: 6, fontSize: 11, color: earliestLotStatus?.color || 'var(--text-subtle)' }}>+{item.lotCount - 1} lots</span>
                         )}
                         <div style={{ fontSize: 10, color: 'var(--text-subtle)', marginTop: 2 }}>
-                          {s.lot ? `lot ${s.lot} · ` : ''}{s.qty} {s.uom}
+                          {longestLot.lot ? `lot ${longestLot.lot} · ` : ''}{longestLot.qty} {longestLot.uom}
                         </div>
                       </span>
                     ) : '—'}

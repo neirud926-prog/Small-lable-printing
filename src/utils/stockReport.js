@@ -1,7 +1,3 @@
-// Stock Report: the HA "INV Stock onhand with lot details" export for Org NL0,
-// Subinventory NL0-S-MAIN (GLOSSARY.md, docs/adr/0001). Every Lot is kept.
-// Import is all or nothing: one failed check refuses the whole file.
-
 export const REPORT_TITLE = 'HA: INV Stock onhand with lot details'
 export const ORG_CODE = 'NL0'
 export const SUBINVENTORY = 'NL0-S-MAIN'
@@ -15,7 +11,6 @@ export const NEAR_EXPIRY_WEEKS = 40
 
 const MAX_ERRORS_LISTED = 10
 
-// One CSV line: quoted fields may contain commas and doubled quotes.
 function splitCsvLine(line) {
   const fields = []
   let field = ''
@@ -34,7 +29,6 @@ function splitCsvLine(line) {
   return fields
 }
 
-// The report wraps codes as ="ACAR01" so Excel keeps leading zeros.
 function unwrapExcelText(value) {
   const m = value.match(/^="(.*)"$/)
   return (m ? m[1] : value).trim()

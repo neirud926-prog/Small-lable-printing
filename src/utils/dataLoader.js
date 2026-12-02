@@ -113,8 +113,6 @@ export async function loadEV54DrugsXls(path) {
   return extractEV54Drugs(rows)
 }
 
-// ── Stock Report (.ps / .ps1 / .csv / .txt) ─────────────────────────────────
-// `path` is the report file, or a folder whose newest report file is read.
 const STOCK_REPORT_FILE_PREFIX = 'HA__INV_Stock_onhand_with_lot'
 
 async function loadStockReport(path) {

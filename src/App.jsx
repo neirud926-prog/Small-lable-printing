@@ -53,7 +53,6 @@ function AppInner() {
     return !flag || effectiveFlags[flag] === true
   }
 
-  // If the active view becomes disallowed (e.g. session locked), bounce to the Dashboard.
   useEffect(() => {
     if (!isViewAllowed(view)) setView('dashboard')
   }, [effectiveFlags, view])

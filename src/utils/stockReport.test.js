@@ -30,7 +30,6 @@ describe('parseStockReport', () => {
     expect(r.lots).toHaveLength(1226)
     expect(new Set(r.lots.map(l => l.itemCode)).size).toBe(1005)
     expect(r.lots[0]).toEqual({ itemCode: 'ACAR01', name: 'ACARBOSE TABLET 100MG', lot: 'BXK9T31', expDate: '2028-01-01', uom: 'TAB', qty: 500 })
-    // Two lots of one item are both kept.
     expect(r.lots.filter(l => l.itemCode === 'ACEC02').map(l => l.lot)).toEqual(['2607151', '2609071'])
   })
 
@@ -112,12 +111,13 @@ describe('expiry status', () => {
 })
 
 describe('lotsInWeekRange', () => {
-  const lots = [
-    { itemCode: 'A', name: 'ALPHA', lot: '1', expDate: '2027-01-06' }, // 5 weeks
-    { itemCode: 'B', name: 'BETA', lot: '2', expDate: '2027-06-30' },  // 30 weeks
-    { itemCode: 'A', name: 'ALPHA', lot: '3', expDate: '2027-09-08' }, // 40 weeks
-  ]
   const today = '2026-12-02'
+  const weeksFromToday = weeks => new Date(Date.UTC(2026, 11, 2 + 7 * weeks)).toISOString().slice(0, 10)
+  const lots = [
+    { itemCode: 'A', name: 'ALPHA', lot: '1', expDate: weeksFromToday(5) },
+    { itemCode: 'B', name: 'BETA', lot: '2', expDate: weeksFromToday(30) },
+    { itemCode: 'A', name: 'ALPHA', lot: '3', expDate: weeksFromToday(40) },
+  ]
 
   it('keeps lots from min (inclusive) to max (exclusive), earliest first', () => {
     expect(lotsInWeekRange(lots, today, { minWeeks: 0, maxWeeks: 40 }).map(l => l.lot)).toEqual(['1', '2'])

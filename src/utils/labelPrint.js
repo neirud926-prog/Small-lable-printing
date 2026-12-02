@@ -126,10 +126,6 @@ function _enqueueSilent(labelHTML, settings) {
   const css = buildPageCSS(settings)
   const printerName = settings.printerName || ''
 
-  // Small labels print through a hidden WebView2 window
-  // (docs/adr/0002-silent-printing-through-webview2.md), or through
-  // PowerShell / System.Drawing when the legacy method is chosen in Settings.
-  // Anything else, or a failed PowerShell print, goes to the browser path.
   const fields = _parseSmallLabelFields(labelHTML, settings)
 
   if (fields && settings.silentPrintMethod !== 'powershell') {

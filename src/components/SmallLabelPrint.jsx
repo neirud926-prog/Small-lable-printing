@@ -113,8 +113,7 @@ export default function SmallLabelPrint({ navigate }) {
     setDrugName(''); setIpop(''); setLot(''); setExp(''); setItemCode(''); setError('')
   }
 
-  // OP labels wait for the lot: put the cursor in the Lot field, scanned lot selected.
-  useEffect(() => {
+  useEffect(function opLabelWaitsForLot() {
     if (ipop === 'OP' && drugName) lotRef.current?.select()
   }, [ipop, drugName, itemCode])
 
@@ -130,8 +129,6 @@ export default function SmallLabelPrint({ navigate }) {
     setLot(lotVal || '')
     setExp(expVal || '')
     setError('')
-    // Nothing auto-prints: the form opens so the user can enter or correct the
-    // Lot (and Use Before on IP). Blank values print as an underline.
   }
 
   const classify = (raw) => classifyScannedInput(raw, settings.barcodeMethod || 'gs1')
@@ -148,10 +145,7 @@ export default function SmallLabelPrint({ navigate }) {
     }
   }
 
-  // Some scanners emit a TAB after (or inside) a barcode. Without this guard,
-  // Tab moves focus to the topbar search input — the next Enter then navigates
-  // to the Dashboard instead of printing the label. Swallow Tab so focus stays
-  // on the scan input; the scanner-emitted (or user-pressed) Enter then commits.
+  // Some scanners emit a TAB after (or inside) a barcode.
   const handleKeyDown = (e) => {
     if (e.key === 'Tab') {
       e.preventDefault()
