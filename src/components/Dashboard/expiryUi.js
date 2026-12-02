@@ -19,6 +19,6 @@ export function addDaysISO(days) {
 }
 
 export const STATUS_STYLE = {
-  short: { color: 'var(--danger, #b91c1c)', background: 'rgba(220, 38, 38, 0.08)', label: 'Under 30 weeks' },
-  near:  { color: '#c2410c',                background: 'rgba(234, 88, 12, 0.10)', label: '30 – 40 weeks' },
+  short: { color: 'var(--danger, #b91c1c)', background: 'rgba(220, 38, 38, 0.08)' },
+  near:  { color: '#c2410c',                background: 'rgba(234, 88, 12, 0.10)' },
 }

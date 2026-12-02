@@ -3,41 +3,69 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { getDataPaths, getStockReport } from '../../utils/storage'
 import { refreshSource } from '../../utils/dataLoader'
 import { isTauri } from '../../utils/tauriStorage'
-import { itemsWithStatus, summariseItems } from '../../utils/stockReport'
+import { itemsExpiringWithin, NEAR_EXPIRY_WEEKS, SHORT_EXPIRY_WEEKS, summariseItems } from '../../utils/stockReport'
 import Icon from '../Icon'
 import ItemEnquiry from './ItemEnquiry'
 import ExpiryFilter from './ExpiryFilter'
 import { fmtDDMMMYYYY, STATUS_STYLE, todayISO } from './expiryUi'
 
-function ExpiryCard({ status, items, onPick }) {
-  const style = STATUS_STYLE[status]
+const CARD_RANGES = [
+  { weeks: SHORT_EXPIRY_WEEKS, status: 'short' },
+  { weeks: NEAR_EXPIRY_WEEKS, status: 'near' },
+]
+
+const toggleStyle = active => ({
+  padding: '4px 10px', fontSize: 12, fontWeight: 600, borderRadius: 6, cursor: 'pointer',
+  border: '1px solid var(--border)',
+  background: active ? 'var(--text)' : 'transparent',
+  color: active ? 'var(--surface, #fff)' : 'var(--text-muted)',
+})
+
+function ExpiryCard({ items, onPick }) {
+  const [weeks, setWeeks] = useState(SHORT_EXPIRY_WEEKS)
+  const [sortBy, setSortBy] = useState('expiry')
+  const shown = useMemo(() => itemsExpiringWithin(items, weeks, sortBy), [items, weeks, sortBy])
+  const border = STATUS_STYLE[CARD_RANGES.find(r => r.weeks === weeks).status].color
   return (
-    <div className="ds-card" style={{ flex: 1, minWidth: 280, padding: 0, overflow: 'hidden', borderTop: `4px solid ${style.color}` }}>
-      <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontWeight: 700, color: style.color }}>{style.label}</span>
-        <span style={{ color: 'var(--text-subtle)', fontSize: 12 }}>{items.length} items</span>
-      </div>
-      <div style={{ maxHeight: 260, overflowY: 'auto', borderTop: '1px solid var(--border)' }}>
-        {items.length === 0 && (
-          <div style={{ padding: 14, color: 'var(--text-subtle)', fontSize: 13 }}>None</div>
-        )}
-        {items.map(item => (
-          <button
-            key={item.itemCode}
-            type="button"
-            onClick={() => onPick(item.itemCode)}
-            title="Show this item's lots"
-            style={{
-              display: 'flex', gap: 10, width: '100%', textAlign: 'left',
-              padding: '6px 14px', border: 'none', borderBottom: '1px solid var(--border)',
-              background: style.background, cursor: 'pointer', fontSize: 13, color: 'var(--text)',
-            }}
-          >
-            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: style.color, minWidth: 64 }}>{item.itemCode}</span>
-            <span>{item.name}</span>
-            {item.weeks < 0 && <span style={{ marginLeft: 'auto', fontWeight: 700, color: style.color }}>EXPIRED</span>}
+    <div className="ds-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16, borderTop: `4px solid ${border}` }}>
+      <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {CARD_RANGES.map(r => (
+          <button key={r.weeks} type="button" style={toggleStyle(weeks === r.weeks)} onClick={() => setWeeks(r.weeks)}>
+            Under {r.weeks} weeks
           </button>
         ))}
+        <span style={{ color: 'var(--text-subtle)', fontSize: 12, marginLeft: 4 }}>{shown.length} items</span>
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>Sort by</span>
+        {[['expiry', 'Expiry'], ['name', 'Name']].map(([value, label]) => (
+          <button key={value} type="button" style={toggleStyle(sortBy === value)} onClick={() => setSortBy(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div style={{ maxHeight: 320, overflowY: 'auto', borderTop: '1px solid var(--border)' }}>
+        {shown.length === 0 && (
+          <div style={{ padding: 14, color: 'var(--text-subtle)', fontSize: 13 }}>None</div>
+        )}
+        {shown.map(item => {
+          const style = STATUS_STYLE[item.status]
+          return (
+            <button
+              key={item.itemCode}
+              type="button"
+              onClick={() => onPick(item.itemCode)}
+              title="Show this item's lots"
+              style={{
+                display: 'flex', gap: 10, width: '100%', textAlign: 'left',
+                padding: '6px 14px', border: 'none', borderBottom: '1px solid var(--border)',
+                background: style.background, cursor: 'pointer', fontSize: 13, color: 'var(--text)',
+              }}
+            >
+              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: style.color, minWidth: 64 }}>{item.itemCode}</span>
+              <span>{item.name}</span>
+              {item.weeks < 0 && <span style={{ marginLeft: 'auto', fontWeight: 700, color: style.color }}>EXPIRED</span>}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -53,8 +81,6 @@ export default function Dashboard() {
   const report = useMemo(() => getStockReport(), [version])
   const today = todayISO()
   const items = useMemo(() => summariseItems(report.lots, today), [report, today])
-  const shortItems = useMemo(() => itemsWithStatus(items, 'short'), [items])
-  const nearItems = useMemo(() => itemsWithStatus(items, 'near'), [items])
 
   async function load(path) {
     setBusy(true)
@@ -134,12 +160,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {loaded && (
-        <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-          <ExpiryCard status="short" items={shortItems} onPick={pickItem} />
-          <ExpiryCard status="near" items={nearItems} onPick={pickItem} />
-        </div>
-      )}
+      {loaded && <ExpiryCard items={items} onPick={pickItem} />}
 
       <div className="tabs mb-12" style={{ display: 'inline-flex', width: 'auto' }}>
         <button type="button" className={`tab-btn ${tab === 'enquiry' ? 'active' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setTab('enquiry')}>Item Enquiry</button>

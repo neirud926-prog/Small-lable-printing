@@ -150,10 +150,16 @@ export function summariseItems(lots, today) {
 }
 
 /** Items in a status, earliest expiry first. */
-export function itemsWithStatus(items, status) {
+const ITEM_ORDER = {
+  expiry: (a, b) => a.earliest.expDate.localeCompare(b.earliest.expDate) || a.itemCode.localeCompare(b.itemCode),
+  name: (a, b) => a.name.localeCompare(b.name) || a.itemCode.localeCompare(b.itemCode),
+}
+
+/** Items whose earliest Lot has fewer than `weeks` Weeks to Expiry, sorted by 'expiry' or 'name'. */
+export function itemsExpiringWithin(items, weeks, sortBy = 'expiry') {
   return [...items.values()]
-    .filter(item => item.status === status)
-    .sort((a, b) => a.earliest.expDate.localeCompare(b.earliest.expDate) || a.itemCode.localeCompare(b.itemCode))
+    .filter(item => item.weeks < weeks)
+    .sort(ITEM_ORDER[sortBy])
 }
 
 /** Lots whose Weeks to Expiry fall in [minWeeks, maxWeeks), earliest first. Blank bounds are open. */

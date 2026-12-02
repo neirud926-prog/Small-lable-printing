@@ -30,7 +30,7 @@ src/
     batchNumber.js      todayYYMMDD(), formatDateLabel()
     stockReport.js      Stock Report parser + all-or-nothing validation, weeks to expiry, red/orange status
   components/
-    Dashboard/          Start page: red (<30 wk) / orange (30–40 wk) cards, Item Enquiry tab, Expiry Filter tab
+    Dashboard/          Start page: one expiry card (under 30 / under 40 weeks, sort by expiry or name; rows red <30, orange 30–40), Item Enquiry tab, Expiry Filter tab
     SmallLabelPrint.jsx Main scan/print page (Standard + Short-Exp tabs)
     Settings.jsx        All label settings + barcode decoder toggle
     Maintenance/

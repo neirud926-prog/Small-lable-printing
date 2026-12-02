@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  COLUMNS, expiryStatus, itemsWithStatus, lotsInWeekRange, parseStockReport,
+  COLUMNS, expiryStatus, itemsExpiringWithin, lotsInWeekRange, parseStockReport,
   stockReportErrorText, summariseItems, weeksToExpiry,
 } from './stockReport'
 
@@ -100,13 +100,30 @@ describe('expiry status', () => {
     expect([a.earliest.lot, a.longest.lot, a.lotCount, a.status]).toEqual(['soon', 'late', 2, 'short'])
     expect(items.get('B').status).toBe('near')
     expect(items.get('C').status).toBe(null)
-    expect(itemsWithStatus(items, 'short').map(i => i.itemCode)).toEqual(['A'])
+    expect(itemsExpiringWithin(items, 30).map(i => i.itemCode)).toEqual(['A'])
+    expect(itemsExpiringWithin(items, 40).map(i => i.itemCode)).toEqual(['A', 'B'])
   })
 
   it('finds 74 red and 63 orange items in the sample on its report date', () => {
     const items = summariseItems(parseStockReport(SAMPLE).lots, '2026-12-02')
-    expect(itemsWithStatus(items, 'short')).toHaveLength(74)
-    expect(itemsWithStatus(items, 'near')).toHaveLength(63)
+    expect(itemsExpiringWithin(items, 30)).toHaveLength(74)
+    expect(itemsExpiringWithin(items, 40)).toHaveLength(74 + 63)
+  })
+})
+
+describe('itemsExpiringWithin', () => {
+  const items = summariseItems([
+    { itemCode: 'Z1', name: 'ASPIRIN', lot: 'z', expDate: '2027-04-01' },
+    { itemCode: 'A1', name: 'ZINC', lot: 'a', expDate: '2027-02-01' },
+    { itemCode: 'M1', name: 'MORPHINE', lot: 'm', expDate: '2027-02-01' },
+  ], '2026-12-02')
+
+  it('sorts by earliest expiry, then item code', () => {
+    expect(itemsExpiringWithin(items, 40, 'expiry').map(i => i.itemCode)).toEqual(['A1', 'M1', 'Z1'])
+  })
+
+  it('sorts by name', () => {
+    expect(itemsExpiringWithin(items, 40, 'name').map(i => i.name)).toEqual(['ASPIRIN', 'MORPHINE', 'ZINC'])
   })
 })
 
