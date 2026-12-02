@@ -5,7 +5,7 @@ import { useApp } from '../utils/AppContext'
 import UnlockDialog from './UnlockDialog'
 
 const ALL_NAV = [
-  { id: 'enquiry',       label: 'Drug Enquiry',      icon: 'search'     },
+  { id: 'dashboard',     label: 'Dashboard',         icon: 'layout-grid' },
   { section: 'Work' },
   { id: 'smalllabel',    label: 'Small Label Print', icon: 'tag',        flag: 'enableSmallLabel' },
   { id: 'reconstitution',label: 'Reconstitution',    icon: 'pill',       flag: 'enableReconstitution' },
@@ -17,7 +17,7 @@ const ALL_NAV = [
 ]
 
 const CRUMB = {
-  enquiry:        ['Lookup',  'Drug Enquiry'],
+  dashboard:      ['Lookup',  'Dashboard'],
   smalllabel:     ['Work',    'Small Label Print'],
   reconstitution: ['Work',    'Reconstitution'],
   ev54tools:      ['Work',    'EV54 Tools'],
@@ -26,7 +26,7 @@ const CRUMB = {
 }
 
 const SUBTITLE = {
-  enquiry:        'Quick drug lookup — read-only. For printing, use Small Label Print.',
+  dashboard:      'Short-expiry stock and item lookup — read-only. For printing, use Small Label Print.',
   smalllabel:     'Scan a barcode or enter a 6-character item code.',
   reconstitution: 'Generate and reprint labels for compounded preparations.',
   ev54tools:      'Refill the EV54 dispensing robot with printed pick-lists.',
@@ -35,7 +35,7 @@ const SUBTITLE = {
 }
 
 export default function AppShell({ view, onNav, children, onGlobalSearch }) {
-  const crumb = CRUMB[view] || CRUMB.enquiry
+  const crumb = CRUMB[view] || CRUMB.dashboard
   const { effectiveFlags, sessionUnlocked, computerName, unlock, lock } = useApp()
   const [unlockOpen, setUnlockOpen] = useState(false)
 

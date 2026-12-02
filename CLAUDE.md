@@ -14,8 +14,9 @@ Target: Windows pharmacy workstations.
 |---|---|
 | UI | React 18 + Vite, `src/` |
 | Desktop shell | Tauri 2.x, `src-tauri/` |
-| Printing | Small label: hidden WebView2 silent print (`src-tauri/src/printing.rs`, ADR 0002). Other labels: PowerShell + `System.Drawing` (GDI) in `src-tauri/src/lib.rs`, run with no console window |
+| Printing | Small label: hidden WebView2 silent print (`src-tauri/src/printing.rs`, `docs/adr/0002-silent-printing-through-webview2.md`). Other labels: PowerShell + `System.Drawing` (GDI) in `src-tauri/src/lib.rs`, run with no console window |
 | Drug data | localStorage (imported from Excel via Maintenance page) |
+| Stock | Stock Report (HA "INV Stock onhand with lot details", NL0-S-MAIN) → `src/utils/stockReport.js`, every lot kept (`docs/adr/0001-…`) |
 | GTIN lookup | MS Access `.accdb` via OleDb in PowerShell |
 | Settings | localStorage, defaults in `src/utils/storage.js` |
 
@@ -27,7 +28,9 @@ src/
     storage.js          getSettings(), findDrugByCode(), findByGtin(), GTIN map
     labelPrint.js       buildSmallLabelHTML() + CSS for print/preview
     batchNumber.js      todayYYMMDD(), formatDateLabel()
+    stockReport.js      Stock Report parser + all-or-nothing validation, weeks to expiry, red/orange status
   components/
+    Dashboard/          Start page: red (<30 wk) / orange (30–40 wk) cards, Item Enquiry tab, Expiry Filter tab
     SmallLabelPrint.jsx Main scan/print page (Standard + Short-Exp tabs)
     Settings.jsx        All label settings + barcode decoder toggle
     Maintenance/
@@ -95,6 +98,12 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 ## Settings page
 - All font sizes, padding, font family
 - Barcode Decoder Method: GS1 AI Parser (default) | Legacy P0-P6
+
+## Stock Report / Dashboard
+- Settings → Data Sources → Stock Report: a folder (newest `HA__INV_Stock_onhand_with_lot*` file is read) or one file
+- Any failed check refuses the whole file and keeps the previous data
+- Weeks to expiry counted from today; an item's colour comes from its earliest lot
+- Terms: `GLOSSARY.md`
 
 ## Known patterns / gotchas
 - GitHub Actions only triggers on path changes in `src/**`, `src-tauri/src/**`,

@@ -53,9 +53,8 @@ const KEYS = {
   MOBILE_SHELF:    'sml_mobileShelf',     // { itemCode → bin string } (EV54 refill stock)
   EV54_DRUGS:      'sml_ev54Drugs',       // [{ itemCode, name, evLocator }]
   GTIN_MAP:        'sml_gtinMap',         // { gtin → itemCode }
-  DATA_PATHS:      'sml_dataPaths',       // { phq, location, mobileShelf, ev54Drugs, gtin, stockOnhand } file paths
-  STOCK_ONHAND:    'sml_stockOnhand',     // { ITEMCODE → { lot, expDate, qty, unit } } – longest exp per item
-  STOCK_ONHAND_META: 'sml_stockOnhand_meta', // { sourceDate: 'YYYY-MM-DD' | null, refreshedAt: ISO string }
+  DATA_PATHS:      'sml_dataPaths',       // { phq, location, mobileShelf, ev54Drugs, gtin, stockReport } file paths
+  STOCK_REPORT:    'sml_stockReport',     // { reportDate, reportDateText, file, refreshedAt, lots: [...] } – every Lot
   COMPUTER_PROFILES: 'sml_computerProfiles', // { COMPUTERNAME → { enableSmallLabel, … } }
 }
 
@@ -306,38 +305,32 @@ export function findGtinByCode(itemCode) {
 }
 
 // ── DATA SOURCE PATHS ─────────────────────────────────────────────────────────
+const DEFAULT_DATA_PATHS = {
+  phq:         '',
+  location:    '\\\\nltpha-nas01\\PharmShare\\Programme Data\\ItemLocationXls.xls',
+  mobileShelf: '',
+  ev54Drugs:   '',
+  gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
+  // A folder: the newest Stock Report file in it is read (its name carries the date).
+  stockReport: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand',
+}
 export function getDataPaths() {
-  return load(KEYS.DATA_PATHS, {
-    phq:         '',
-    location:    '\\\\nltpha-nas01\\PharmShare\\Programme Data\\ItemLocationXls.xls',
-    mobileShelf: '',
-    ev54Drugs:   '',
-    gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
-    stockOnhand: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand\\Stock Onhand.xlsx',
-  })
+  return { ...DEFAULT_DATA_PATHS, ...load(KEYS.DATA_PATHS, {}) }
 }
 export function saveDataPaths(paths) {
   return save(KEYS.DATA_PATHS, { ...getDataPaths(), ...paths })
 }
 
-// ── STOCK ON-HAND ─────────────────────────────────────────────────────────────
-// Pulled from the Main Store \Stock Onhand.xlsx. For each item code, only the
-// lot with the longest expiry is retained (plus its qty).
-export function getStockOnhand()             { return load(KEYS.STOCK_ONHAND, {}) }
-export function saveStockOnhand(map, meta)   {
-  save(KEYS.STOCK_ONHAND, map)
-  if (meta) save(KEYS.STOCK_ONHAND_META, meta)
+// ── STOCK REPORT ──────────────────────────────────────────────────────────────
+// Every Lot from the last Stock Report imported (docs/adr/0001).
+export function getStockReport() {
+  return load(KEYS.STOCK_REPORT, { reportDate: null, reportDateText: '', file: '', refreshedAt: null, lots: [] })
 }
-export function getStockForItem(code)        {
-  return getStockOnhand()[code.trim().toUpperCase()] || null
-}
-export function getStockOnhandMeta()         {
-  return load(KEYS.STOCK_ONHAND_META, { sourceDate: null, refreshedAt: null })
-}
+export function saveStockReport(report) { save(KEYS.STOCK_REPORT, report) }
 
 // ── COMPUTER PROFILES ─────────────────────────────────────────────────────────
 // Per-workstation feature access. NLTPMS0010 = full access; other machines get
-// Drug Enquiry only unless the session is unlocked with the admin PIN.
+// the Dashboard only unless the session is unlocked with the admin PIN.
 const ALL_FEATURE_FLAGS = [
   'enableSmallLabel', 'enableReconstitution', 'enableEV54Tools',
   'enableAbxTab', 'enableExtempTab', 'enablePrepackTab',

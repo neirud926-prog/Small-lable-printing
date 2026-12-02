@@ -888,6 +888,35 @@ fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
     std::fs::read(&path).map_err(|e| e.to_string())
 }
 
+/// Read the Stock Report at `path`. When `path` is a folder, read the most recently
+/// modified file in it whose name starts with `prefix` (the report's name carries its date).
+/// Returns the file actually read and its text.
+#[command]
+fn read_stock_report(path: String, prefix: String) -> Result<(String, String), String> {
+    let file = resolve_report_file(std::path::Path::new(&path), &prefix)?;
+    let text = std::fs::read(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    Ok((
+        file.display().to_string(),
+        String::from_utf8_lossy(&text).into_owned(),
+    ))
+}
+
+fn resolve_report_file(path: &std::path::Path, prefix: &str) -> Result<std::path::PathBuf, String> {
+    if !path.is_dir() {
+        return Ok(path.to_path_buf());
+    }
+    let wanted = prefix.to_lowercase();
+    std::fs::read_dir(path)
+        .map_err(|e| format!("{}: {}", path.display(), e))?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_file())
+        .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().starts_with(&wanted))
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .max_by_key(|(modified, _)| *modified)
+        .map(|(_, file)| file)
+        .ok_or_else(|| format!("no file starting with \"{}\" in {}", prefix, path.display()))
+}
+
 /// Return the Windows COMPUTERNAME environment variable (empty string if unset).
 #[command]
 fn get_computer_name() -> String {
@@ -981,6 +1010,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             read_binary_file,
+            read_stock_report,
             query_gtin_db,
             print_label_html,
             print_label_webview,

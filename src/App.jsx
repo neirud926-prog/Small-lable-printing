@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import AppShell from './components/AppShell'
-import DrugEnquiry from './components/DrugEnquiry'
+import Dashboard from './components/Dashboard'
 import SmallLabelPrint from './components/SmallLabelPrint'
 import Reconstitution from './components/Reconstitution/index'
 import Maintenance from './components/Maintenance/index'
@@ -30,7 +30,7 @@ export default function App() {
 }
 
 function AppInner() {
-  const [view,        setView]        = useState('enquiry')
+  const [view,        setView]        = useState('dashboard')
   const [connected,   setConnected]   = useState(false)
   const [loading,     setLoading]     = useState(true)    // while tryRestore() runs
   const [remoteAlert, setRemoteAlert] = useState(false)   // another PC changed data
@@ -39,7 +39,7 @@ function AppInner() {
   const { effectiveFlags } = useApp()
 
   // Always-allowed views (independent of profile flags).
-  const ALWAYS_ALLOWED = new Set(['enquiry'])
+  const ALWAYS_ALLOWED = new Set(['dashboard'])
   const VIEW_FLAG = {
     smalllabel:     'enableSmallLabel',
     reconstitution: 'enableReconstitution',
@@ -53,9 +53,9 @@ function AppInner() {
     return !flag || effectiveFlags[flag] === true
   }
 
-  // If the active view becomes disallowed (e.g. session locked), bounce to Drug Enquiry.
+  // If the active view becomes disallowed (e.g. session locked), bounce to the Dashboard.
   useEffect(() => {
-    if (!isViewAllowed(view)) setView('enquiry')
+    if (!isViewAllowed(view)) setView('dashboard')
   }, [effectiveFlags, view])
 
   // On mount: connect to the data file first, then seed if truly empty.
@@ -188,13 +188,13 @@ function AppInner() {
   // ── Main app (AppShell wraps all destinations) ─────────────────────────────
   const renderView = () => {
     switch (view) {
-      case 'enquiry':        return <DrugEnquiry      navigate={navigate} key="enquiry" />
+      case 'dashboard':      return <Dashboard        navigate={navigate} key="dashboard" />
       case 'smalllabel':     return <SmallLabelPrint  navigate={navigate} key="smalllabel" />
       case 'reconstitution': return <Reconstitution   navigate={navigate} key="reconstitution" />
       case 'maintenance':    return <Maintenance      navigate={navigate} key="maintenance" />
       case 'ev54tools':      return <EV54Tools        navigate={navigate} key="ev54tools" />
       case 'settings':       return <Settings         navigate={navigate} key="settings" />
-      default:               return <DrugEnquiry      navigate={navigate} key="enquiry" />
+      default:               return <Dashboard        navigate={navigate} key="dashboard" />
     }
   }
 

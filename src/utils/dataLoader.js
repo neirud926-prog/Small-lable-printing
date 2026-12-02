@@ -12,10 +12,11 @@ import { invoke }       from '@tauri-apps/api/core'
 import * as XLSX        from 'xlsx'
 import {
   getDataPaths, saveDrugs, saveItemLocations, saveGtinMap, getDrugs,
-  saveMobileShelf, saveEV54Drugs, saveStockOnhand,
+  saveMobileShelf, saveEV54Drugs, saveStockReport,
 } from './storage'
 import { extractMobileShelf, extractEV54Drugs } from './excelImporter'
 import { isTauri }      from './tauriStorage'
+import { parseStockReport, stockReportErrorText } from './stockReport'
 
 // ── PHQ .txt parser ───────────────────────────────────────────────────────────
 // Hospital system exports tab-separated rows: col[0]=itemCode, col[1]=name,
@@ -112,101 +113,13 @@ export async function loadEV54DrugsXls(path) {
   return extractEV54Drugs(rows)
 }
 
-// ── Stock Onhand .xlsx parser ─────────────────────────────────────────────────
-// Layout: no header row. Data starts at row 2.
-//   G1 = last-updated date (Excel serial or string)
-//   Cols: A=itemCode, B=name, C=lot, D=expDate, E=unit, F=qty
-// For duplicate item codes, retain only the row with the longest exp date.
-//
-// NOTE: We deliberately read the workbook WITHOUT `cellDates: true` so that
-// date cells come back as raw Excel serial numbers. SheetJS's internal
-// `numdate()` subtracts `(refdate.getTimezoneOffset() − basedate.getTimezoneOffset())`
-// minutes when constructing Date objects. Browsers/Node report a different
-// historical offset for `new Date(1899, 11, 30)` than for "now" in any
-// timezone that wasn't exactly UTC+8/UTC+9/etc in 1899 (Hong Kong used LMT
-// ≈ UTC+7:36 until 1904). The resulting Date lands ~24 minutes before local
-// midnight, so `getDate()` returns day-1. Using `XLSX.SSF.parse_date_code`
-// on the raw serial is pure integer math and avoids the whole problem.
-function excelDateToISO(value) {
-  if (value === null || value === undefined || value === '') return null
-  if (value instanceof Date) {
-    // Fallback for callers that still pass Date objects. Use local y/m/d.
-    if (isNaN(value.getTime())) return null
-    const y  = value.getFullYear()
-    const m  = String(value.getMonth() + 1).padStart(2, '0')
-    const d  = String(value.getDate()).padStart(2, '0')
-    return `${y}-${m}-${d}`
-  }
-  if (typeof value === 'number') {
-    const d = XLSX.SSF?.parse_date_code?.(value)
-    if (!d) return null
-    const mm = String(d.m).padStart(2, '0')
-    const dd = String(d.d).padStart(2, '0')
-    return `${d.y}-${mm}-${dd}`
-  }
-  // String — try DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, DD/MM (no year).
-  const s = String(value).trim()
-  const iso = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/)
-  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`
-  const dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})$/)
-  if (dmy) {
-    const yyyy = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3]
-    return `${yyyy}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
-  }
-  const dmNoYear = s.match(/^(\d{1,2})[-\/](\d{1,2})$/)
-  if (dmNoYear) {
-    const yyyy = String(new Date().getFullYear())
-    return `${yyyy}-${dmNoYear[2].padStart(2, '0')}-${dmNoYear[1].padStart(2, '0')}`
-  }
-  const t = Date.parse(s)
-  if (isNaN(t)) return null
-  const dt = new Date(t)
-  const y  = dt.getFullYear()
-  const m  = String(dt.getMonth() + 1).padStart(2, '0')
-  const d  = String(dt.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
+// ── Stock Report (.ps / .ps1 / .csv / .txt) ─────────────────────────────────
+// `path` is the report file, or a folder whose newest report file is read.
+const STOCK_REPORT_FILE_PREFIX = 'HA__INV_Stock_onhand_with_lot'
 
-export async function loadStockOnhandXlsx(path) {
-  const binary = await invoke('read_binary_file', { path })
-  const arr    = new Uint8Array(binary)
-  // cellDates intentionally OFF — see note on excelDateToISO above.
-  const wb     = XLSX.read(arr, { type: 'array' })
-  const ws     = wb.Sheets[wb.SheetNames[0]]
-  const rows   = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true })
-
-  // G1 = column index 6 in row 0
-  const rawG1Value = rows.length > 0 ? rows[0][6] : null
-  const sourceDate = excelDateToISO(rawG1Value)
-  const rawG1      = rawG1Value == null ? '' : String(rawG1Value)
-
-  const map = {}
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i]
-    if (!r) continue
-    const itemCode = (r[0] || '').toString().trim().toUpperCase()
-    if (!itemCode) continue
-    const lot     = r[2] != null ? r[2].toString().trim() : ''
-    const expDate = excelDateToISO(r[3])
-    const unit    = r[4] != null ? r[4].toString().trim() : ''
-    const qtyRaw  = r[5]
-    const qty     = qtyRaw == null ? null : (typeof qtyRaw === 'number' ? qtyRaw : Number(qtyRaw))
-    if (!expDate) continue
-
-    const existing = map[itemCode]
-    if (!existing || expDate > existing.expDate) {
-      map[itemCode] = { lot, expDate, qty: Number.isFinite(qty) ? qty : null, unit }
-    }
-  }
-
-  console.log('[stockOnhand]', {
-    rawG1,
-    rawG1Type: rawG1Value instanceof Date ? 'Date' : typeof rawG1Value,
-    parsedSourceDate: sourceDate,
-    rowCount: Object.keys(map).length,
-  })
-
-  return { map, sourceDate, rawG1 }
+async function loadStockReport(path) {
+  const [file, text] = await invoke('read_stock_report', { path, prefix: STOCK_REPORT_FILE_PREFIX })
+  return { file, parsed: parseStockReport(text) }
 }
 
 // ── GTIN .accdb reader ────────────────────────────────────────────────────────
@@ -258,13 +171,12 @@ export async function refreshSource(key, path) {
         saveGtinMap(map)
         return { key, loaded: true, count: Object.keys(map).length }
       }
-      case 'stockOnhand': {
-        const { map, sourceDate, rawG1 } = await loadStockOnhandXlsx(path)
-        if (Object.keys(map).length > 0) {
-          saveStockOnhand(map, { sourceDate, refreshedAt: new Date().toISOString(), rawG1 })
-          return { key, loaded: true, count: Object.keys(map).length, sourceDate, rawG1 }
-        }
-        return { key, loaded: false, reason: 'no stock rows' }
+      case 'stockReport': {
+        const { file, parsed } = await loadStockReport(path)
+        if (!parsed.ok) return { key, loaded: false, reason: stockReportErrorText(parsed.errors) }
+        const { reportDate, reportDateText, lots } = parsed
+        saveStockReport({ reportDate, reportDateText, file, refreshedAt: new Date().toISOString(), lots })
+        return { key, loaded: true, count: lots.length, reportDate, file }
       }
       default:
         return { key, loaded: false, reason: `unknown source '${key}'` }
@@ -286,17 +198,17 @@ export async function autoLoad() {
   const errors = []
   const result = {
     phqLoaded: false, locationLoaded: false, mobileShelfLoaded: false,
-    ev54DrugsLoaded: false, gtinLoaded: false, stockOnhandLoaded: false,
+    ev54DrugsLoaded: false, gtinLoaded: false, stockReportLoaded: false,
     errors,
   }
   const keyToFlag = {
     phq: 'phqLoaded', location: 'locationLoaded', mobileShelf: 'mobileShelfLoaded',
-    ev54Drugs: 'ev54DrugsLoaded', gtin: 'gtinLoaded', stockOnhand: 'stockOnhandLoaded',
+    ev54Drugs: 'ev54DrugsLoaded', gtin: 'gtinLoaded', stockReport: 'stockReportLoaded',
   }
   const labelFor = { phq: 'PHQ', location: 'Location', mobileShelf: 'Mobile Shelf',
-                     ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockOnhand: 'Stock Onhand' }
+                     ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockReport: 'Stock Report' }
 
-  for (const key of ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockOnhand']) {
+  for (const key of ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport']) {
     const r = await refreshSource(key, paths[key])
     if (r.loaded) result[keyToFlag[key]] = true
     else if (r.reason && r.reason !== 'no path configured') errors.push(`${labelFor[key]}: ${r.reason}`)
