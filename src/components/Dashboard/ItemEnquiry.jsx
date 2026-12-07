@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react'
-import { getDrugs, getItemLocation, getMobileShelfBin, getGtinMap, getExpAfterOpenDays, getSettings } from '../../utils/storage'
+import React, { useEffect, useMemo, useState } from 'react'
+import { getDrugs, getItemLocation, getMainStoreLocators, getMobileShelfBin, getGtinMap, getExpAfterOpenDays, getSettings } from '../../utils/storage'
 import { classifyScannedInput, resolveScannedGtin } from '../../utils/barcodeDecoder'
 import { expiryStatus, lotsInWeekRange } from '../../utils/stockReport'
 import Icon from '../Icon'
@@ -13,12 +13,11 @@ const LOCATION_CHIPS = [
   { key: 'main',   label: 'Main store',   bg: '#fef3c7',           fg: '#92400e' },
 ]
 
-function itemLocations(code, item, lots) {
-  const qty = lots.filter(l => l.itemCode === code).reduce((sum, l) => sum + l.qty, 0)
+function itemLocations(code, mainStore) {
   return {
     bin: getItemLocation(code),
     mobile: getMobileShelfBin(code),
-    main: item ? `${qty} ${item.longest.uom}` : '',
+    main: mainStore.locators[code] || '',
   }
 }
 
@@ -39,10 +38,10 @@ function Locations({ locations }) {
   )
 }
 
-function ItemDetail({ drug, item, report }) {
+function ItemDetail({ drug, report, mainStore }) {
   const code = drug.itemCode.toUpperCase()
   const lots = useMemo(() => lotsInWeekRange(report.lots, todayISO(), { itemCode: code }), [report, code])
-  const locations = itemLocations(code, item, report.lots)
+  const locations = itemLocations(code, mainStore)
   const total = lots.reduce((sum, l) => sum + l.qty, 0)
   return (
     <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden', borderTop: '4px solid var(--primary-800, #1e40af)' }}>
@@ -58,6 +57,7 @@ function ItemDetail({ drug, item, report }) {
             {report.reportDateText || 'no Stock Report'}
           </div>
           {report.refreshedAt && <div>imported {fmtDateTime(report.refreshedAt)}</div>}
+          <div style={{ marginTop: 4 }}>Main Store locator {mainStore.fileDate ? fmtDDMMMYYYY(mainStore.fileDate) : 'not loaded'}</div>
         </div>
       </div>
       <table className="data-table">
@@ -95,6 +95,12 @@ function ItemDetail({ drug, item, report }) {
 export default function ItemEnquiry({ items, report }) {
   const [q, setQ]             = useState('')
   const [days, setDays]       = useState('')
+  const [mainStore, setMainStore] = useState(getMainStoreLocators)
+  useEffect(() => {
+    const reload = () => setMainStore(getMainStoreLocators())
+    window.addEventListener('sml:main-store-locators', reload)
+    return () => window.removeEventListener('sml:main-store-locators', reload)
+  }, [])
 
   const drugs = useMemo(() => getDrugs(), [])
   const gtinMap = useMemo(() => {
@@ -206,7 +212,7 @@ export default function ItemEnquiry({ items, report }) {
         </div>
       </div>
 
-      {picked && <ItemDetail drug={picked} item={items.get(picked.itemCode.toUpperCase()) || null} report={report} />}
+      {picked && <ItemDetail drug={picked} report={report} mainStore={mainStore} />}
 
       <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
         <table className="data-table">
@@ -232,7 +238,7 @@ export default function ItemEnquiry({ items, report }) {
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{d.itemCode}</td>
                   <td style={{ padding: '12px 16px' }}>{d.name}</td>
                   <td style={{ padding: '12px 16px' }}>
-                    <Locations locations={itemLocations(code, item, report.lots)} />
+                    <Locations locations={itemLocations(code, mainStore)} />
                   </td>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
                     {longestLot ? (

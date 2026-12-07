@@ -12,12 +12,13 @@ import { invoke }       from '@tauri-apps/api/core'
 import * as XLSX        from 'xlsx'
 import {
   getDataPaths, saveDrugs, saveItemLocations, saveGtinMap, getDrugs,
-  saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot,
+  saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot, saveMainStoreLocators,
 } from './storage'
 import { extractMobileShelf, extractEV54Drugs, mobileShelfSheet } from './excelImporter'
 import { isTauri }      from './tauriStorage'
 import { parseStockReport, stockReportErrorText, summariseItems } from './stockReport'
 import { stockSnapshot } from './expiryList'
+import { MAIN_STORE_FILE_PREFIX, mainStoreFileDate, parseMainStoreLocators } from './mainStoreLocator'
 
 // ── PHQ .txt parser ───────────────────────────────────────────────────────────
 // Hospital system exports tab-separated rows: col[0]=itemCode, col[1]=name,
@@ -177,6 +178,13 @@ export async function refreshSource(key, path) {
         saveStockSnapshot(stockSnapshot(summariseItems(lots, reportDate), reportDate))
         return { key, loaded: true, count: lots.length, reportDate, file }
       }
+      case 'mainStoreLocator': {
+        const [file, text] = await invoke('read_stock_report', { path, prefix: MAIN_STORE_FILE_PREFIX })
+        const parsed = parseMainStoreLocators(text)
+        if (!parsed.ok) return { key, loaded: false, reason: parsed.reason }
+        saveMainStoreLocators({ file, fileDate: mainStoreFileDate(file), refreshedAt: new Date().toISOString(), locators: parsed.locators })
+        return { key, loaded: true, count: Object.keys(parsed.locators).length, file }
+      }
       default:
         return { key, loaded: false, reason: `unknown source '${key}'` }
     }
@@ -197,17 +205,17 @@ export async function autoLoad() {
   const errors = []
   const result = {
     phqLoaded: false, locationLoaded: false, mobileShelfLoaded: false,
-    ev54DrugsLoaded: false, gtinLoaded: false, stockReportLoaded: false,
+    ev54DrugsLoaded: false, gtinLoaded: false, stockReportLoaded: false, mainStoreLocatorLoaded: false,
     errors,
   }
   const keyToFlag = {
     phq: 'phqLoaded', location: 'locationLoaded', mobileShelf: 'mobileShelfLoaded',
-    ev54Drugs: 'ev54DrugsLoaded', gtin: 'gtinLoaded', stockReport: 'stockReportLoaded',
+    ev54Drugs: 'ev54DrugsLoaded', gtin: 'gtinLoaded', stockReport: 'stockReportLoaded', mainStoreLocator: 'mainStoreLocatorLoaded',
   }
   const labelFor = { phq: 'PHQ', location: 'Location', mobileShelf: 'Mobile Shelf',
-                     ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockReport: 'Stock Report' }
+                     ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockReport: 'Stock Report', mainStoreLocator: 'Main Store locator' }
 
-  for (const key of ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport']) {
+  for (const key of ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport', 'mainStoreLocator']) {
     const r = await refreshSource(key, paths[key])
     if (r.loaded) result[keyToFlag[key]] = true
     else if (r.reason && r.reason !== 'no path configured') errors.push(`${labelFor[key]}: ${r.reason}`)

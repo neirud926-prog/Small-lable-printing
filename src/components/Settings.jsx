@@ -117,6 +117,7 @@ export default function Settings({ navigate }) {
         result.ev54DrugsLoaded   && 'EV54 Drugs',
         result.gtinLoaded        && 'GTIN',
         result.stockReportLoaded && 'Stock Report',
+        result.mainStoreLocatorLoaded && 'Main Store locator',
       ].filter(Boolean)
       const msg = loaded.length
         ? `✓ Refreshed: ${loaded.join(', ')}`
@@ -729,6 +730,7 @@ export default function Settings({ navigate }) {
               { key: 'ev54Drugs',   label: 'EV54 Drugs',      hint: '.xls/.xlsx', filters: [{ name: 'Excel',  extensions: ['xls','xlsx'] }] },
               { key: 'gtin',        label: 'GTIN Database',   hint: '.accdb',     filters: [{ name: 'Access', extensions: ['accdb','mdb'] }] },
               { key: 'stockReport', label: 'Stock Report (NL0-S-MAIN, with lot)', hint: 'folder or .ps/.ps1/.csv/.txt', filters: [{ name: 'Stock Report', extensions: ['ps','ps1','csv','txt'] }] },
+              { key: 'mainStoreLocator', label: 'Main Store locator', hint: 'folder (newest stock_nlt_YYYYMMDD.txt) or one .txt; re-read after 09:30 daily', filters: [{ name: 'Text', extensions: ['txt','csv'] }] },
             ].map(({ key, label, hint, filters }) => (
               <div key={key} className="form-group" style={{ marginBottom: 10 }}>
                 <label className="form-label">{label} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({hint})</span></label>

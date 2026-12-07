@@ -56,6 +56,7 @@ const KEYS = {
   DATA_PATHS:      'sml_dataPaths',
   STOCK_REPORT:    'sml_stockReport',
   STOCK_HISTORY:   'sml_stockHistory',
+  MAIN_STORE_LOCATORS: 'sml_mainStoreLocators', // { file, fileDate, refreshedAt, locators: { ITEMCODE → place } }
   PRINTED_EXPIRY_LISTS: 'sml_printedExpiryLists',
   COMPUTER_PROFILES: 'sml_computerProfiles', // { COMPUTERNAME → { enableSmallLabel, … } }
 }
@@ -314,6 +315,7 @@ const DEFAULT_DATA_PATHS = {
   ev54Drugs:   '',
   gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
   stockReport: '\\\\nltpha-nas01\\PharmShare\\Small Label\\StockOnhand',
+  mainStoreLocator: '\\\\pmhpha-nas01\\PMS share\\PHS Monthly Download\\NLT',
 }
 const RETIRED_STOCK_REPORT_PATH = '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand'
 export function getDataPaths() {
@@ -329,6 +331,11 @@ export function getStockReport() {
   return load(KEYS.STOCK_REPORT, { reportDate: null, reportDateText: '', file: '', refreshedAt: null, lots: [] })
 }
 export function saveStockReport(report) { save(KEYS.STOCK_REPORT, report) }
+
+export function getMainStoreLocators() {
+  return load(KEYS.MAIN_STORE_LOCATORS, { file: '', fileDate: null, refreshedAt: null, locators: {} })
+}
+export function saveMainStoreLocators(data) { save(KEYS.MAIN_STORE_LOCATORS, data) }
 
 const STOCK_HISTORY_DAYS = 60
 /** stockSnapshot()s of past Stock Reports, oldest first, one per report date. */

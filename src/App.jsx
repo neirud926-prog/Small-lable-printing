@@ -10,8 +10,9 @@ import Settings from './components/Settings'
 import FileConnect from './components/FileConnect'
 import { tryRestore, onRemoteChange, hasStoredHandle, pickExisting } from './utils/fileStorage'
 import { init as initTauri, isTauri }                       from './utils/tauriStorage'
-import { autoLoad }                                          from './utils/dataLoader'
-import { isFreshInstall, seedFromBundle }                    from './utils/storage'
+import { autoLoad, refreshSource }                           from './utils/dataLoader'
+import { mainStoreFileIsDue }                                from './utils/mainStoreLocator'
+import { getDataPaths, getMainStoreLocators, isFreshInstall, seedFromBundle } from './utils/storage'
 import { AppProvider, useApp }                               from './utils/AppContext'
 import seedData                                              from './assets/small-label-backup.json'
 
@@ -103,6 +104,19 @@ function AppInner() {
   useEffect(() => {
     onRemoteChange(() => setRemoteAlert(true))
   }, [])
+
+  // The Main Store locator file is replaced daily around 09:30: once it is due, re-read it every 15 minutes until today's is in.
+  useEffect(() => {
+    if (!connected || !isTauri()) return
+    async function refreshMainStoreWhenDue() {
+      if (!mainStoreFileIsDue(getMainStoreLocators().fileDate)) return
+      const r = await refreshSource('mainStoreLocator', getDataPaths().mainStoreLocator)
+      if (r.loaded) window.dispatchEvent(new CustomEvent('sml:main-store-locators'))
+    }
+    refreshMainStoreWhenDue()
+    const timer = setInterval(refreshMainStoreWhenDue, 15 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [connected])
 
   // Listen for silent-print errors dispatched by labelPrint.js
   useEffect(() => {
