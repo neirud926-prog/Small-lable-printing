@@ -81,7 +81,7 @@ export function buildExpiryReportHTML({ reportDateText, weeks, sortBy, list, com
     </table>`}`
 
   return `<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>Short Expiry Report</title>
+<html><head><meta charset="UTF-8"><title>Short Exp item (Main Store)</title>
 <style>
   @page { size: A4; margin: 12mm; }
   body { font: 10pt Arial, sans-serif; color: #000; }
@@ -97,7 +97,7 @@ export function buildExpiryReportHTML({ reportDateText, weeks, sortBy, list, com
   tr { page-break-inside: avoid; }
 </style></head>
 <body>
-  <h1>Short Expiry Report — under ${weeks} weeks</h1>
+  <h1>Short Exp item (Main Store) — under ${weeks} weeks</h1>
   <p class="meta">NL0-S-MAIN · Stock Report ${escapeHtml(reportDateText)} · ${list.length} items · sorted by ${sortBy === 'name' ? 'name' : 'expiry'} · printed ${fmtDateTime(printedAt)}</p>
   <table>
     <thead><tr><th class="n">#</th><th>Item code</th><th>Item name</th>${showShortMark ? `<th>Under ${SHORT_EXPIRY_WEEKS}</th>` : ''}<th>Change</th></tr></thead>

@@ -1,10 +1,98 @@
 import React, { useMemo, useState } from 'react'
-import { getDrugs, getItemLocation, getGtinMap, getExpAfterOpenDays, getSettings } from '../../utils/storage'
+import { getDrugs, getItemLocation, getMobileShelfBin, getGtinMap, getExpAfterOpenDays, getSettings } from '../../utils/storage'
 import { classifyScannedInput, resolveScannedGtin } from '../../utils/barcodeDecoder'
+import { expiryStatus, lotsInWeekRange } from '../../utils/stockReport'
 import Icon from '../Icon'
-import { addDaysISO, fmtDDMMMYYYY, STATUS_STYLE } from './expiryUi'
+import Pager, { usePaged } from '../Pager'
+import { fmtDateTime } from '../../utils/expiryList'
+import { addDaysISO, fmtDDMMMYYYY, STATUS_STYLE, todayISO } from './expiryUi'
 
-export default function ItemEnquiry({ items }) {
+const LOCATION_CHIPS = [
+  { key: 'bin',    label: 'Bin shelf',    bg: 'var(--primary-50)', fg: 'var(--primary-800)' },
+  { key: 'mobile', label: 'Mobile shelf', bg: '#dcfce7',           fg: '#166534' },
+  { key: 'main',   label: 'Main store',   bg: '#fef3c7',           fg: '#92400e' },
+]
+
+function itemLocations(code, item, lots) {
+  const qty = lots.filter(l => l.itemCode === code).reduce((sum, l) => sum + l.qty, 0)
+  return {
+    bin: getItemLocation(code),
+    mobile: getMobileShelfBin(code),
+    main: item ? `${qty} ${item.longest.uom}` : '',
+  }
+}
+
+function Locations({ locations }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {LOCATION_CHIPS.map(c => (
+        <span key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+          <span style={{ color: 'var(--text-subtle)', minWidth: 70 }}>{c.label}</span>
+          <span style={{
+            padding: '1px 7px', borderRadius: 99, font: '600 11px var(--font-mono)',
+            background: locations[c.key] ? c.bg : 'var(--neutral-100)',
+            color: locations[c.key] ? c.fg : 'var(--text-subtle)',
+          }}>{locations[c.key] || '—'}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function ItemDetail({ drug, item, report }) {
+  const code = drug.itemCode.toUpperCase()
+  const lots = useMemo(() => lotsInWeekRange(report.lots, todayISO(), { itemCode: code }), [report, code])
+  const locations = itemLocations(code, item, report.lots)
+  const total = lots.reduce((sum, l) => sum + l.qty, 0)
+  return (
+    <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden', borderTop: '4px solid var(--primary-800, #1e40af)' }}>
+      <div style={{ padding: '12px 16px', display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ font: '700 18px var(--font-mono)' }}>{drug.itemCode}</div>
+          <div style={{ fontSize: 14 }}>{drug.name}</div>
+        </div>
+        <Locations locations={locations} />
+        <div style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12, color: 'var(--text-muted)' }}>
+          <div>Last update</div>
+          <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', fontWeight: 600 }}>
+            {report.reportDateText || 'no Stock Report'}
+          </div>
+          {report.refreshedAt && <div>imported {fmtDateTime(report.refreshedAt)}</div>}
+        </div>
+      </div>
+      <table className="data-table">
+        <thead>
+          <tr>
+            {['Lot', 'Expiry', 'Weeks left', 'Qty'].map(h => <th key={h} style={{ padding: '10px 16px' }}>{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {lots.map((lot, i) => {
+            const style = STATUS_STYLE[expiryStatus(lot.weeks)]
+            return (
+              <tr key={`${lot.lot}-${i}`} style={style ? { background: style.background } : undefined}>
+                <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)' }}>{lot.lot}</td>
+                <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: style?.color }}>{fmtDDMMMYYYY(lot.expDate)}</td>
+                <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)', color: style?.color }}>{lot.weeks < 0 ? 'EXPIRED' : lot.weeks.toFixed(1)}</td>
+                <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)' }}>{lot.qty} {lot.uom}</td>
+              </tr>
+            )
+          })}
+          {lots.length === 0 ? (
+            <tr><td colSpan={4} style={{ padding: 20, textAlign: 'center', color: 'var(--text-subtle)' }}>Not in the Main Store Stock Report.</td></tr>
+          ) : (
+            <tr>
+              <td colSpan={3} style={{ padding: '8px 16px', fontWeight: 700, textAlign: 'right' }}>Total ({lots.length} lots)</td>
+              <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{total} {lots[0].uom}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function ItemEnquiry({ items, report }) {
   const [q, setQ]             = useState('')
   const [days, setDays]       = useState('')
 
@@ -32,7 +120,7 @@ export default function ItemEnquiry({ items }) {
 
   const filtered = useMemo(() => {
     const v = q.trim().toUpperCase()
-    if (!v) return drugs.slice(0, 200)
+    if (!v) return drugs
     const scan = classifyScannedInput(q, barcodeMethod)
     if (scan.kind === 'gtin') {
       const r = resolveScannedGtin(scan, { isItemCode: code => drugCodes.has(code), allowLastSix: false })
@@ -42,8 +130,12 @@ export default function ItemEnquiry({ items }) {
       d.itemCode.toUpperCase().includes(v) ||
       (d.name || '').toUpperCase().includes(v) ||
       (gtinMap[d.itemCode.toUpperCase()] || '').includes(v)
-    ).slice(0, 200)
+    )
   }, [q, drugs, gtinMap, drugCodes, barcodeMethod])
+
+  const { rows: pageRows, pager } = usePaged(filtered, q)
+  const exact = filtered.find(d => d.itemCode.toUpperCase() === q.trim().toUpperCase())
+  const picked = exact || (filtered.length === 1 && q.trim() ? filtered[0] : null)
 
   return (
     <div>
@@ -108,9 +200,13 @@ export default function ItemEnquiry({ items }) {
         <div style={{ display: 'flex', gap: 14, marginTop: 14, fontSize: 12, color: 'var(--text-subtle)' }}>
           <span>{filtered.length} of {drugs.length} drugs</span>
           <span>·</span>
+          <span>Type a full item code to see every lot</span>
+          <span>·</span>
           <span>Read-only — for printing, use <b style={{ color: 'var(--text-muted)' }}>Small Label Print</b></span>
         </div>
       </div>
+
+      {picked && <ItemDetail drug={picked} item={items.get(picked.itemCode.toUpperCase()) || null} report={report} />}
 
       <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
         <table className="data-table">
@@ -118,15 +214,14 @@ export default function ItemEnquiry({ items }) {
             <tr>
               <th style={{ padding: '12px 16px' }}>Item code</th>
               <th style={{ padding: '12px 16px' }}>Drug name</th>
-              <th style={{ padding: '12px 16px' }}>Location</th>
+              <th style={{ padding: '12px 16px' }}>Locations</th>
               <th style={{ padding: '12px 16px' }}>Longest Exp</th>
               <th style={{ padding: '12px 16px' }}>Exp after opening</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((d, i) => {
+            {pageRows.map((d, i) => {
               const code = d.itemCode.toUpperCase()
-              const loc  = getItemLocation(code) || '—'
               const days = getExpAfterOpenDays(code)
               const item = items.get(code) || null
               const longestLot = item?.longest || null
@@ -137,12 +232,7 @@ export default function ItemEnquiry({ items }) {
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{d.itemCode}</td>
                   <td style={{ padding: '12px 16px' }}>{d.name}</td>
                   <td style={{ padding: '12px 16px' }}>
-                    <span style={{
-                      display: 'inline-flex', padding: '2px 8px', borderRadius: 99,
-                      font: '600 11px var(--font-mono)',
-                      background: loc === '—' ? 'var(--neutral-100)' : 'var(--primary-50)',
-                      color:      loc === '—' ? 'var(--text-subtle)' : 'var(--primary-800)',
-                    }}>{loc}</span>
+                    <Locations locations={itemLocations(code, item, report.lots)} />
                   </td>
                   <td style={{ padding: '12px 16px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
                     {longestLot ? (
@@ -173,6 +263,7 @@ export default function ItemEnquiry({ items }) {
             )}
           </tbody>
         </table>
+        <Pager pager={pager} unit="drugs" />
       </div>
     </div>
   )

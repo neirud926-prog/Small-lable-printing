@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Pager, { usePaged } from '../Pager'
 import { invoke } from '@tauri-apps/api/core'
 import { getGtinMap, saveGtinMap, getDataPaths, findDrugByCode } from '../../utils/storage'
 
@@ -55,6 +56,8 @@ export default function GtinViewer() {
     ? rows.filter(r => r.gtin.includes(q) || r.itemCode.includes(q) || r.drugName.toUpperCase().includes(q))
     : rows
 
+  const { rows: pageRows, pager } = usePaged(filtered, filter)
+
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
@@ -95,7 +98,7 @@ export default function GtinViewer() {
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(0, 100).map(r => (
+              {pageRows.map(r => (
                 <tr key={r.gtin}>
                   <td><code style={{ fontFamily: 'monospace', fontSize: 12 }}>{r.gtin}</code></td>
                   <td><code style={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.itemCode}</code></td>
@@ -106,10 +109,7 @@ export default function GtinViewer() {
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-            Showing {Math.min(filtered.length, 100)} of {rows.length} entries
-            {filtered.length > 100 && ' — refine the filter to narrow down'}
-          </div>
+          <Pager pager={pager} unit="entries" />
         </div>
       )}
     </div>

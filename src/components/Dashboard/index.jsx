@@ -11,6 +11,7 @@ import {
   buildExpiryReportHTML, compareLists, fmtDateTime, listFromSnapshot, removedReasonText, stockSnapshot,
 } from '../../utils/expiryList'
 import Icon from '../Icon'
+import Pager, { usePaged } from '../Pager'
 import ItemEnquiry from './ItemEnquiry'
 import ExpiryFilter from './ExpiryFilter'
 import { fmtDDMMMYYYY, STATUS_STYLE, todayISO } from './expiryUi'
@@ -64,6 +65,7 @@ function ExpiryCard({ items, report, onPick }) {
   const base = bases.find(b => b.key === baseKey) || bases[0] || null
   const comparison = useMemo(() => (base ? compareLists(base.list, shown, items) : null), [base, shown, items])
   const added = new Set(comparison ? comparison.added.map(i => i.itemCode) : [])
+  const { rows: pageRows, pager } = usePaged(shown, `${weeks}|${sortBy}`)
 
   function print() {
     const printedAt = new Date().toISOString()
@@ -80,6 +82,7 @@ function ExpiryCard({ items, report, onPick }) {
   return (
     <div className="ds-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16, borderTop: `4px solid ${border}` }}>
       <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 700, fontSize: 15, marginRight: 6 }}>Short Exp item <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>(Main Store)</span></span>
         {CARD_RANGES.map(r => (
           <button key={r.weeks} type="button" style={toggleStyle(weeks === r.weeks)} onClick={() => setWeeks(r.weeks)}>
             Under {r.weeks} weeks
@@ -96,11 +99,11 @@ function ExpiryCard({ items, report, onPick }) {
           🖨 Print report
         </button>
       </div>
-      <div style={{ maxHeight: 320, overflowY: 'auto', borderTop: '1px solid var(--border)' }}>
+      <div style={{ borderTop: '1px solid var(--border)' }}>
         {shown.length === 0 && (
           <div style={{ padding: 14, color: 'var(--text-subtle)', fontSize: 13 }}>None</div>
         )}
-        {shown.map(item => {
+        {pageRows.map(item => {
           const style = STATUS_STYLE[item.status]
           return (
             <button
@@ -123,6 +126,7 @@ function ExpiryCard({ items, report, onPick }) {
             </button>
           )
         })}
+        <Pager pager={pager} unit="items" />
       </div>
       <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {base ? (
@@ -258,7 +262,7 @@ export default function Dashboard() {
       </div>
 
       {tab === 'enquiry'
-        ? <ItemEnquiry items={items} />
+        ? <ItemEnquiry items={items} report={report} />
         : <ExpiryFilter lots={report.lots} today={today} itemCode={filterItem} onClearItem={() => setFilterItem('')} />}
     </div>
   )

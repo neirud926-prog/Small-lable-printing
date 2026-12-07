@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Pager, { usePaged } from '../Pager'
 import {
   getMobileShelf, saveMobileShelf, getDataPaths, findDrugByCode,
 } from '../../utils/storage'
@@ -51,6 +52,8 @@ export default function MobileShelfViewer() {
     ? rows.filter(r => r.itemCode.includes(q) || r.bin.toUpperCase().includes(q) || r.drugName.toUpperCase().includes(q))
     : rows
 
+  const { rows: pageRows, pager } = usePaged(filtered, filter)
+
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
@@ -91,7 +94,7 @@ export default function MobileShelfViewer() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(r => (
+              {pageRows.map(r => (
                 <tr key={r.itemCode}>
                   <td><code style={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.itemCode}</code></td>
                   <td>
@@ -106,9 +109,7 @@ export default function MobileShelfViewer() {
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-            Showing {filtered.length} of {rows.length} entries
-          </div>
+          <Pager pager={pager} unit="entries" />
         </div>
       )}
     </div>

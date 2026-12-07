@@ -313,10 +313,13 @@ const DEFAULT_DATA_PATHS = {
   mobileShelf: '',
   ev54Drugs:   '',
   gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
-  stockReport: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand',
+  stockReport: '\\\\nltpha-nas01\\PharmShare\\Small Label\\StockOnhand',
 }
+const RETIRED_STOCK_REPORT_PATH = '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand'
 export function getDataPaths() {
-  return { ...DEFAULT_DATA_PATHS, ...load(KEYS.DATA_PATHS, {}) }
+  const paths = { ...DEFAULT_DATA_PATHS, ...load(KEYS.DATA_PATHS, {}) }
+  if (paths.stockReport === RETIRED_STOCK_REPORT_PATH) paths.stockReport = DEFAULT_DATA_PATHS.stockReport
+  return paths
 }
 export function saveDataPaths(paths) {
   return save(KEYS.DATA_PATHS, { ...getDataPaths(), ...paths })

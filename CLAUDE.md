@@ -30,7 +30,7 @@ src/
     batchNumber.js      todayYYMMDD(), formatDateLabel()
     stockReport.js      Stock Report parser + all-or-nothing validation, weeks to expiry, red/orange status
   components/
-    Dashboard/          Start page: one expiry card (under 30 / under 40 weeks, sort by expiry or name; rows red <30, orange 30–40;
+    Dashboard/          "Short Exp item" start page: one "Short Exp item (Main Store)" card (under 30 / under 40 weeks, sort by expiry or name; rows red <30, orange 30–40;
                         compare with last printed list or an earlier report; Print report), Item Enquiry tab, Expiry Filter tab
     expiryList.js       (utils) report snapshots, list comparison (removed / new), printable A4 report HTML
     SmallLabelPrint.jsx Main scan/print page (Standard + Short-Exp tabs)
@@ -102,6 +102,9 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 - Barcode Decoder Method: GS1 AI Parser (default) | Legacy P0-P6
 
 ## Stock Report / Dashboard
+- Default Stock Report folder: `\\nltpha-nas01\PharmShare\Small Label\StockOnhand`
+- List tables page 10 rows by default (`src/components/Pager.jsx`); a full item code in Item Enquiry opens its lots, locations (bin shelf, mobile shelf, main store) and the report time
+- CI builds the portable exe only (`tauri build --no-bundle`)
 - Settings → Data Sources → Stock Report: a folder (newest `HA__INV_Stock_onhand_with_lot*` file is read) or one file
 - Any failed check refuses the whole file and keeps the previous data
 - Weeks to expiry counted from today; an item's status comes from its LONGEST lot (short only when every lot is)

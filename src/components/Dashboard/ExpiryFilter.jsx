@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { expiryStatus, lotsInWeekRange, NEAR_EXPIRY_WEEKS } from '../../utils/stockReport'
+import Pager, { usePaged } from '../Pager'
 import { fmtDDMMMYYYY, STATUS_STYLE } from './expiryUi'
 
 const weeksOrNull = text => (text.trim() === '' ? null : Number(text))
@@ -20,6 +21,7 @@ export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
       : { minWeeks: weeksOrNull(minWeeks), maxWeeks: weeksOrNull(maxWeeks), query }
     return lotsInWeekRange(lots, today, pickedItemIgnoresWeekRange)
   }, [lots, today, itemCode, minWeeks, maxWeeks, query])
+  const { rows: pageRows, pager } = usePaged(rows, `${itemCode}|${minWeeks}|${maxWeeks}|${query}`)
 
   return (
     <div>
@@ -61,7 +63,7 @@ export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((lot, i) => {
+            {pageRows.map((lot, i) => {
               const style = STATUS_STYLE[expiryStatus(lot.weeks)]
               return (
                 <tr key={`${lot.itemCode}-${lot.lot}-${i}`} style={style ? { background: style.background } : undefined}>
@@ -83,6 +85,7 @@ export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
             )}
           </tbody>
         </table>
+        <Pager pager={pager} unit="lots" />
       </div>
     </div>
   )

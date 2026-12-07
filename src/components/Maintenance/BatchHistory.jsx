@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { getBatchRecords } from '../../utils/storage'
+import Pager, { usePaged } from '../Pager'
 
 export default function BatchHistory() {
   const [search, setSearch]       = useState('')
@@ -19,6 +20,7 @@ export default function BatchHistory() {
     const matchTo     = !toDate   || r.date <= toDate
     return matchSearch && matchStatus && matchLoc && matchFrom && matchTo
   })
+  const { rows: pageRows, pager } = usePaged(filtered, `${search}|${filterStatus}|${filterLoc}|${fromDate}|${toDate}`)
 
   return (
     <div className="card">
@@ -39,10 +41,6 @@ export default function BatchHistory() {
         <input className="form-input" type="date" value={toDate} onChange={e => setTo(e.target.value)} title="To date" />
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>
-        Showing {filtered.length} of {all.length} records
-      </div>
-
       {filtered.length === 0 ? (
         <div className="empty-state">No records found.</div>
       ) : (
@@ -61,7 +59,7 @@ export default function BatchHistory() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(r => (
+              {pageRows.map(r => (
                 <tr key={r.id}>
                   <td style={{ fontSize: 12 }}>{r.date}</td>
                   <td><span className={`badge ${r.location === 'EC' ? 'badge-warning' : 'badge-info'}`}>{r.location}</span></td>
@@ -79,6 +77,7 @@ export default function BatchHistory() {
               ))}
             </tbody>
           </table>
+          <Pager pager={pager} unit="records" />
         </div>
       )}
     </div>

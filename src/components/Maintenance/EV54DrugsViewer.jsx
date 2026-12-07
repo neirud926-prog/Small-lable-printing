@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Pager, { usePaged } from '../Pager'
 import { getEV54Drugs, saveEV54Drugs, getDataPaths, getItemDescription } from '../../utils/storage'
 import { loadEV54DrugsXls } from '../../utils/dataLoader'
 
@@ -53,6 +54,8 @@ export default function EV54DrugsViewer() {
         (r.evLocator || '').toUpperCase().includes(q))
     : rows
 
+  const { rows: pageRows, pager } = usePaged(filtered, filter)
+
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
@@ -93,7 +96,7 @@ export default function EV54DrugsViewer() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r, i) => (
+              {pageRows.map((r, i) => (
                 <tr key={`${r.itemCode}-${i}`}>
                   <td><code style={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.itemCode}</code></td>
                   <td style={{ fontSize: 13 }}>
@@ -110,9 +113,7 @@ export default function EV54DrugsViewer() {
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-            Showing {filtered.length} of {rows.length} entries
-          </div>
+          <Pager pager={pager} unit="entries" />
         </div>
       )}
     </div>

@@ -5,7 +5,7 @@ import { useApp } from '../utils/AppContext'
 import UnlockDialog from './UnlockDialog'
 
 const ALL_NAV = [
-  { id: 'dashboard',     label: 'Dashboard',         icon: 'layout-grid' },
+  { id: 'dashboard',     label: 'Short Exp item',    icon: 'layout-grid' },
   { section: 'Work' },
   { id: 'smalllabel',    label: 'Small Label Print', icon: 'tag',        flag: 'enableSmallLabel' },
   { id: 'reconstitution',label: 'Reconstitution',    icon: 'pill',       flag: 'enableReconstitution' },
@@ -17,7 +17,7 @@ const ALL_NAV = [
 ]
 
 const CRUMB = {
-  dashboard:      ['Lookup',  'Dashboard'],
+  dashboard:      ['Lookup',  'Short Exp item'],
   smalllabel:     ['Work',    'Small Label Print'],
   reconstitution: ['Work',    'Reconstitution'],
   ev54tools:      ['Work',    'EV54 Tools'],

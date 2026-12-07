@@ -1,11 +1,10 @@
-# Small Label Printing — Release Binaries
+# RxStation — Release Binary
 
-## Which file do I use?
-
-| File | Use when |
+| File | Use |
 |---|---|
-| `Small Label Printing_0.1.0_x64_en-US.msi` | **First-time install** on a new PC. Double-click to install; creates a Start-menu entry. |
-| `SmallLabelPrinting.exe` | **Portable run** — just double-click, no install required. |
+| `RxStation-portable.exe` | Double-click to run. No install needed (needs WebView2, already on Windows 10/11). |
+
+The same file is attached to each GitHub Release (`v0.1.<build>`).
 
 ## Data file
 
@@ -13,10 +12,4 @@ On first launch the app creates `D:\SmallLabel\small-label-data.json`. Every cha
 
 ## Configure data sources
 
-Open the app → **Settings → Data Sources** → browse to:
-
-- **PHQ drug list** (.txt)
-- **Item Location** (.xls)
-- **GTIN database** (.accdb)
-
-Then click **Refresh Now**. These paths are remembered across launches.
+Open the app → **Settings → Data Sources** and set the PHQ drug list, Item Location, Mobile Shelf, GTIN database and Stock Report folder, then click **Refresh Now**.

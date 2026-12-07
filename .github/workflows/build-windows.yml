@@ -66,68 +66,34 @@ jobs:
             ${{ runner.os }}-cargo-
 
       # ── Build ────────────────────────────────────────────────────────────────
-      - name: Build Tauri app (NSIS + MSI bundles)
-        run: npx tauri build --bundles nsis,msi
+      - name: Build Tauri app (portable exe only, no installer)
+        run: npx tauri build --no-bundle
         env:
           # Prevent Tauri from requiring signing keys (no updater configured)
           TAURI_SIGNING_PRIVATE_KEY: ""
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
 
       # ── Collect artifacts ────────────────────────────────────────────────────
-      - name: Copy installers to release/
+      - name: Copy portable exe to release/
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release | Out-Null
+          # Installers are no longer built; drop stale ones so release/ holds only the portable exe.
+          Remove-Item release\RxStation.exe, release\*.msi -Force -ErrorAction SilentlyContinue
 
-          # NSIS installer → RxStation.exe (user-facing installer)
-          $nsis = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" `
-                    -Filter "*.exe" -ErrorAction SilentlyContinue |
-                    Select-Object -First 1
-          if ($nsis) {
-            Copy-Item $nsis.FullName "release\RxStation.exe" -Force
-            Write-Host "Copied NSIS installer: $($nsis.Name)  ($([math]::Round($nsis.Length/1MB, 1)) MB)"
-          } else {
-            Write-Warning "NSIS installer not found under src-tauri\target\release\bundle\nsis\"
-          }
-
-          # Portable build — the bare release exe (frontend embedded, no
-          # install needed; requires WebView2, preinstalled on Win10/11).
+          # The bare release exe (frontend embedded, no install needed;
+          # requires WebView2, preinstalled on Win10/11).
           $portable = "src-tauri\target\release\app.exe"
-          if (Test-Path $portable) {
-            Copy-Item $portable "release\RxStation-portable.exe" -Force
-            Write-Host "Copied portable exe: RxStation-portable.exe"
-          } else {
-            Write-Warning "Portable exe not found at $portable"
-          }
-
-          # MSI installer — strip the "NLTH " productName prefix so the
-          # filename matches the NSIS exe and has no space. Wipe any stale
-          # MSIs first so a productName change doesn't leave old filenames
-          # tracked in the repo.
-          Remove-Item release\*.msi -Force -ErrorAction SilentlyContinue
-          $msi = Get-ChildItem -Path "src-tauri\target\release\bundle\msi" `
-                   -Filter "*.msi" -ErrorAction SilentlyContinue |
-                   Select-Object -First 1
-          if ($msi) {
-            $cleanName = $msi.Name -replace '^NLTH ', ''
-            Copy-Item $msi.FullName "release\$cleanName" -Force
-            Write-Host "Copied MSI installer:  $cleanName  ($([math]::Round($msi.Length/1MB, 1)) MB)"
-          } else {
-            Write-Warning "MSI installer not found under src-tauri\target\release\bundle\msi\"
-          }
-
-          Write-Host "`nrelease/ directory:"
-          Get-ChildItem release\ | Format-Table Name, @{N='Size (MB)';E={[math]::Round($_.Length/1MB,1)}} -AutoSize
+          if (-not (Test-Path $portable)) { throw "Portable exe not found at $portable" }
+          Copy-Item $portable "release\RxStation-portable.exe" -Force
+          Write-Host "Copied portable exe: RxStation-portable.exe"
 
       # ── Upload to GitHub Artifacts (always available for download) ───────────
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installers
-          path: |
-            release/RxStation.exe
-            release/RxStation-portable.exe
-            release/*.msi
+          name: windows-portable
+          path: release/RxStation-portable.exe
           retention-days: 30
 
       # ── Publish a GitHub Release ─────────────────────────────────────────────
@@ -138,10 +104,7 @@ jobs:
           name: RxStation v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
-          files: |
-            release/RxStation-portable.exe
-            release/RxStation.exe
-            release/*.msi
+          files: release/RxStation-portable.exe
 
       # ── Commit artifacts back to main ───────────────────────────────────────
       - name: Commit and push release artifacts
