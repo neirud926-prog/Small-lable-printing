@@ -2,34 +2,29 @@ import { describe, expect, it } from 'vitest'
 import { mainStoreFileDate, mainStoreFileIsDue, parseMainStoreLocators } from './mainStoreLocator'
 
 describe('parseMainStoreLocators', () => {
-  it('keeps the MAIN store, drops the store prefix and TEMP placeholders', () => {
+  it('reads the locator from column 6, keeps MAIN only and drops the prefix and TEMP placeholders', () => {
     const text = [
-      'NLT\tMAIN\tACAR01\tMAIN.L2DM.D6A.10\tY',
-      'NLT\tMAIN\tACAR02\tMAIN.TEMP.0.0\tY',
-      'NLT\tMAIN\tAB1201\tMAIN.CT.0.0\tY',
-      'NLT\tWKS\tACAR01\tWKS.1F.7.A\tY',
+      'NLT\tNL0\tACAR01\tACARBOSE TAB 100MG\tTAB\tMAIN.L2DM.D6A.10\tY',
+      'NLT\tNL0\tACAR02\tACARBOSE TAB 50MG\tTAB\tMAIN.TEMP.0.0\tY',
+      'NLT\tNL0\tAB1201\tSOMETHING\tVAL\tMAIN.CT.0.0\tY',
+      'NLT\tNL0\tACET41\tACETYLCYSTEINE\tPAK\tWKS.1F.7.A\tY',
     ].join('\r\n')
     expect(parseMainStoreLocators(text)).toEqual({ ok: true, locators: { ACAR01: 'L2DM.D6A.10', AB1201: 'CT' } })
   })
 
-  it('prefers active places, and lists several', () => {
+  it('finds the item code column wherever it is, and lists several places', () => {
     const text = [
-      'NLT,MAIN,BELZ02,MAIN.L2DM.B1E.4,N',
-      'NLT,MAIN,BELZ02,MAIN.L2DM.D6A.10,Y',
-      'NLT,MAIN,NORM34,MAIN.L2DM.D6C.12,Y',
-      'NLT,MAIN,NORM34,MAIN.NQ1M.A1.1,Y',
+      'NORM34,X,Y,1,2,MAIN.L2DM.D6C.12',
+      'NORM34,X,Y,1,2,MAIN.NQ1M.A1.1',
+      '5-AM02,X,Y,1,2,main.l2mm.f1a.1',
     ].join('\n')
-    expect(parseMainStoreLocators(text).locators).toEqual({ BELZ02: 'L2DM.D6A.10', NORM34: 'L2DM.D6C.12, NQ1M.A1.1' })
+    expect(parseMainStoreLocators(text).locators).toEqual({ NORM34: 'L2DM.D6C.12, NQ1M.A1.1', '5-AM02': 'L2MM.F1A.1' })
   })
 
-  it('reads space-separated columns', () => {
-    expect(parseMainStoreLocators('NLT   MAIN   acet41   MAIN.L2AM.C3B.2   Y').locators).toEqual({ ACET41: 'L2AM.C3B.2' })
-  })
-
-  it('refuses a file with no MAIN rows, naming the stores it found', () => {
-    const r = parseMainStoreLocators('NLT\tWKS\tACAR01\tWKS.1F.7.A\tY')
+  it('refuses a file with no MAIN locators in column 6', () => {
+    const r = parseMainStoreLocators('NLT\tMAIN\tACAR01\tMAIN.L2DM.D6A.10\tY')
     expect(r.ok).toBe(false)
-    expect(r.reason).toMatch(/no MAIN store rows.*WKS/)
+    expect(r.reason).toMatch(/column 6/)
   })
 })
 
