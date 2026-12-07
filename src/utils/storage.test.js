@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { getItemDescription } from './storage'
+import { getDataPaths, getItemDescription } from './storage'
 
 function memoryStorage() {
   const m = new Map()
@@ -47,5 +47,43 @@ describe('getItemDescription', () => {
   it('returns an empty description for an empty code', () => {
     expect(getItemDescription('')).toEqual({ description: '', found: false })
     expect(getItemDescription(undefined)).toEqual({ description: '', found: false })
+  })
+})
+
+describe('getDataPaths', () => {
+  const EXPECTED_MAIN_STORE = '\\\\pmhpha-nas01\\pmhpharmacy\\PMS share\\PHS Monthly Download\\NLT'
+  const EXPECTED_MOBILE_SHELF = '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Cabinet & Mobile Shelf Label.xlsm'
+
+  it('returns the default Main Store locator and Mobile Shelf paths on a fresh store', () => {
+    const paths = getDataPaths()
+    expect(paths.mainStoreLocator).toBe(EXPECTED_MAIN_STORE)
+    expect(paths.mobileShelf).toBe(EXPECTED_MOBILE_SHELF)
+  })
+
+  it('replaces retired or blank saved paths with the current defaults', () => {
+    localStorage.setItem('sml_dataPaths', JSON.stringify({
+      stockReport: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand',
+      mobileShelf: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\MS.xlsx',
+      mainStoreLocator: '\\\\pmhpha-nas01\\PMS share\\PHS Monthly Download\\NLT',
+    }))
+    const migrated = getDataPaths()
+    expect(migrated.stockReport).toBe('\\\\nltpha-nas01\\PharmShare\\Small Label\\StockOnhand')
+    expect(migrated.mobileShelf).toBe(EXPECTED_MOBILE_SHELF)
+    expect(migrated.mainStoreLocator).toBe(EXPECTED_MAIN_STORE)
+
+    localStorage.setItem('sml_dataPaths', JSON.stringify({ mobileShelf: '', mainStoreLocator: '' }))
+    const fromBlank = getDataPaths()
+    expect(fromBlank.mobileShelf).toBe(EXPECTED_MOBILE_SHELF)
+    expect(fromBlank.mainStoreLocator).toBe(EXPECTED_MAIN_STORE)
+  })
+
+  it('preserves custom user-configured paths', () => {
+    localStorage.setItem('sml_dataPaths', JSON.stringify({
+      mobileShelf: 'D:\\Custom\\MobileShelf.xlsm',
+      mainStoreLocator: 'D:\\Custom\\MainStore',
+    }))
+    const paths = getDataPaths()
+    expect(paths.mobileShelf).toBe('D:\\Custom\\MobileShelf.xlsm')
+    expect(paths.mainStoreLocator).toBe('D:\\Custom\\MainStore')
   })
 })

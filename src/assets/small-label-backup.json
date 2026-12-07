@@ -98874,7 +98874,7 @@
     "phq": "",
     "location": "\\\\nltpha-nas01\\PharmShare\\Programme Data\\ItemLocation.xls",
     "gtin": "\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb",
-    "mobileShelf": "\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\MS.xlsx"
+    "mobileShelf": "\\\\nltpha-nas01\\PharmShare\\Programme Data\\Cabinet & Mobile Shelf Label.xlsm"
   },
   "sml_itemLocations": {
     "ACAR01": "7B4B",

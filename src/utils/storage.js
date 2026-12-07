@@ -315,12 +315,19 @@ const DEFAULT_DATA_PATHS = {
   ev54Drugs:   '',
   gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
   stockReport: '\\\\nltpha-nas01\\PharmShare\\Small Label\\StockOnhand',
-  mainStoreLocator: '\\\\pmhpha-nas01\\PMS share\\PHS Monthly Download\\NLT',
+  mainStoreLocator: '\\\\pmhpha-nas01\\pmhpharmacy\\PMS share\\PHS Monthly Download\\NLT',
 }
-const RETIRED_STOCK_REPORT_PATH = '\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand'
+const RETIRED_DATA_PATHS = {
+  stockReport:      ['\\\\nltpha-nas01\\PharmShare\\Programme Data\\StockOnhand'],
+  mobileShelf:      ['', '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\MS.xlsx'],
+  mainStoreLocator: ['', '\\\\pmhpha-nas01\\PMS share\\PHS Monthly Download\\NLT'],
+}
 export function getDataPaths() {
   const paths = { ...DEFAULT_DATA_PATHS, ...load(KEYS.DATA_PATHS, {}) }
-  if (paths.stockReport === RETIRED_STOCK_REPORT_PATH) paths.stockReport = DEFAULT_DATA_PATHS.stockReport
+  for (const [key, retired] of Object.entries(RETIRED_DATA_PATHS)) {
+    const value = typeof paths[key] === 'string' ? paths[key].trim().toLowerCase() : ''
+    if (retired.some(old => old.toLowerCase() === value)) paths[key] = DEFAULT_DATA_PATHS[key]
+  }
   return paths
 }
 export function saveDataPaths(paths) {
