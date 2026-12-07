@@ -310,7 +310,7 @@ export function findGtinByCode(itemCode) {
 const DEFAULT_DATA_PATHS = {
   phq:         '',
   location:    '\\\\nltpha-nas01\\PharmShare\\Programme Data\\ItemLocationXls.xls',
-  mobileShelf: '',
+  mobileShelf: '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Cabinet & Mobile Shelf Label.xlsm',
   ev54Drugs:   '',
   gtin:        '\\\\nltpha-nas01\\PharmShare\\Programme Data\\Database\\Replenishment.accdb',
   stockReport: '\\\\nltpha-nas01\\PharmShare\\Small Label\\StockOnhand',

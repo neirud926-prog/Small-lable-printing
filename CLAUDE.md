@@ -102,6 +102,8 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 - Barcode Decoder Method: GS1 AI Parser (default) | Legacy P0-P6
 
 ## Stock Report / Dashboard
+- Mobile shelf: `Cabinet & Mobile Shelf Label.xlsm`, sheet **Summary** (Item Code, Location), `mobileShelfSheet()` in `src/utils/excelImporter.js` (same rule as BCS `packages/core/src/importSheets.ts`)
+- Page tabs: Item Enquiry | Short Exp item (Main Store) = card + Expiry Filter below it
 - Default Stock Report folder: `\\nltpha-nas01\PharmShare\Small Label\StockOnhand`
 - List tables page 10 rows by default (`src/components/Pager.jsx`); a full item code in Item Enquiry opens its lots, locations (bin shelf, mobile shelf, main store) and the report time
 - CI builds the portable exe only (`tauri build --no-bundle`)

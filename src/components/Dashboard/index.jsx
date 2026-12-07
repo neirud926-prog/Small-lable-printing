@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { open } from '@tauri-apps/plugin-dialog'
 import {
   getDataPaths, getPrintedExpiryLists, getStockHistory, getStockReport,
@@ -82,7 +82,6 @@ function ExpiryCard({ items, report, onPick }) {
   return (
     <div className="ds-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16, borderTop: `4px solid ${border}` }}>
       <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 700, fontSize: 15, marginRight: 6 }}>Short Exp item <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>(Main Store)</span></span>
         {CARD_RANGES.map(r => (
           <button key={r.weeks} type="button" style={toggleStyle(weeks === r.weeks)} onClick={() => setWeeks(r.weeks)}>
             Under {r.weeks} weeks
@@ -165,6 +164,7 @@ export default function Dashboard() {
   const [filterItem, setFilterItem] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const filterRef = useRef(null)
 
   const report = useMemo(() => getStockReport(), [version])
   const today = todayISO()
@@ -206,7 +206,7 @@ export default function Dashboard() {
 
   function pickItem(itemCode) {
     setFilterItem(itemCode)
-    setTab('filter')
+    requestAnimationFrame(() => filterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   const loaded = report.lots.length > 0
@@ -254,16 +254,21 @@ export default function Dashboard() {
         </div>
       )}
 
-      {loaded && <ExpiryCard items={items} report={report} onPick={pickItem} />}
-
       <div className="tabs mb-12" style={{ display: 'inline-flex', width: 'auto' }}>
-        <button type="button" className={`tab-btn ${tab === 'enquiry' ? 'active' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setTab('enquiry')}>Item Enquiry</button>
-        <button type="button" className={`tab-btn ${tab === 'filter' ? 'active' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setTab('filter')}>Expiry Filter</button>
+        {[['enquiry', 'Item Enquiry'], ['short', 'Short Exp item (Main Store)']].map(([id, label]) => (
+          <button key={id} type="button" className={`tab-btn ${tab === id ? 'active' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => setTab(id)}>{label}</button>
+        ))}
       </div>
 
-      {tab === 'enquiry'
-        ? <ItemEnquiry items={items} report={report} />
-        : <ExpiryFilter lots={report.lots} today={today} itemCode={filterItem} onClearItem={() => setFilterItem('')} />}
+      {tab === 'enquiry' ? <ItemEnquiry items={items} report={report} /> : (
+        <>
+          {loaded
+            ? <ExpiryCard items={items} report={report} onPick={pickItem} />
+            : <div className="ds-card" style={{ padding: 16, marginBottom: 16, color: 'var(--text-subtle)' }}>No Stock Report imported yet.</div>}
+          <h3 ref={filterRef} style={{ margin: '4px 0 10px', fontSize: 15, scrollMarginTop: 16 }}>Expiry Filter</h3>
+          <ExpiryFilter lots={report.lots} today={today} itemCode={filterItem} onClearItem={() => setFilterItem('')} />
+        </>
+      )}
     </div>
   )
 }

@@ -10,7 +10,7 @@ import {
 import {
   parseExcelFile, extractDrugs, extractExpiryRules, extractAbx,
   extractPrepack, extractExtemp, extractExpAfterOpen, extractLocations,
-  extractMobileShelf, extractEV54Drugs,
+  extractMobileShelf, extractEV54Drugs, mobileShelfSheet,
 } from '../../utils/excelImporter'
 
 const IMPORT_MODES = [
@@ -49,7 +49,7 @@ export default function ExcelImporter() {
       }
 
       // Auto-detect the best sheet or use first sheet
-      const sheetData = sheets[sheetNames[0]]
+      const sheetData = mode === 'mobileShelf' ? mobileShelfSheet(sheets) : sheets[sheetNames[0]]
 
       // Extract data based on mode
       let extractedData = []
@@ -192,7 +192,7 @@ export default function ExcelImporter() {
               <label className="form-label">Select Excel File (.xlsx)</label>
               <input
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx,.xls,.xlsm"
                 onChange={handleFileSelect}
                 style={{
                   display: 'block',

@@ -725,7 +725,7 @@ export default function Settings({ navigate }) {
             {[
               { key: 'phq',         label: 'PHQ Drug List',   hint: '.txt',       filters: [{ name: 'Text',   extensions: ['txt'] }] },
               { key: 'location',    label: 'Item Location',   hint: '.xls',       filters: [{ name: 'Excel',  extensions: ['xls','xlsx'] }] },
-              { key: 'mobileShelf', label: 'Mobile Shelf',    hint: '.xls/.xlsx', filters: [{ name: 'Excel',  extensions: ['xls','xlsx'] }] },
+              { key: 'mobileShelf', label: 'Mobile Shelf',    hint: 'Cabinet & Mobile Shelf Label.xlsm (Summary sheet)', filters: [{ name: 'Excel',  extensions: ['xls','xlsx','xlsm'] }] },
               { key: 'ev54Drugs',   label: 'EV54 Drugs',      hint: '.xls/.xlsx', filters: [{ name: 'Excel',  extensions: ['xls','xlsx'] }] },
               { key: 'gtin',        label: 'GTIN Database',   hint: '.accdb',     filters: [{ name: 'Access', extensions: ['accdb','mdb'] }] },
               { key: 'stockReport', label: 'Stock Report (NL0-S-MAIN, with lot)', hint: 'folder or .ps/.ps1/.csv/.txt', filters: [{ name: 'Stock Report', extensions: ['ps','ps1','csv','txt'] }] },

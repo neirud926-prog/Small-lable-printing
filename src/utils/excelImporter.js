@@ -110,6 +110,21 @@ export function extractExpAfterOpen(data) {
 }
 
 // Mobile Shelf / Wooden Cabinet bin assignments.
+// `Cabinet & Mobile Shelf Label.xlsm` has ~38 sheets and the first (M1) has no
+// headers: its locators are on `Summary` (Item Code, Drug Description, Location).
+// `MS.xlsx` has one sheet with Item Code + Location.
+export const MOBILE_SHELF_SHEET = 'Summary'
+const hasItemCodeAndLocation = rows => !!rows[0] && 'Item Code' in rows[0] && 'Location' in rows[0]
+
+/** The rows holding the mobile-shelf locators, from { sheetName: rows }. */
+export function mobileShelfSheet(sheets) {
+  const names = Object.keys(sheets)
+  const summary = names.find(n => n.trim().toLowerCase() === MOBILE_SHELF_SHEET.toLowerCase())
+  if (summary && hasItemCodeAndLocation(sheets[summary])) return sheets[summary]
+  const located = names.find(n => hasItemCodeAndLocation(sheets[n]))
+  return sheets[located ?? names[0]] || []
+}
+
 // Same column conventions as extractLocations (Item Code + Bin No.), but stored
 // in a separate table because these bins live on a mobile shelf dedicated to
 // EV54 refill — they take display priority over the general item location.

@@ -82,7 +82,7 @@ function ItemDetail({ drug, item, report }) {
             <tr><td colSpan={4} style={{ padding: 20, textAlign: 'center', color: 'var(--text-subtle)' }}>Not in the Main Store Stock Report.</td></tr>
           ) : (
             <tr>
-              <td colSpan={3} style={{ padding: '8px 16px', fontWeight: 700, textAlign: 'right' }}>Total ({lots.length} lots)</td>
+              <td colSpan={3} style={{ padding: '8px 16px', fontWeight: 700, textAlign: 'right' }}>Total ({lots.length} {lots.length === 1 ? 'lot' : 'lots'})</td>
               <td style={{ padding: '8px 16px', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{total} {lots[0].uom}</td>
             </tr>
           )}

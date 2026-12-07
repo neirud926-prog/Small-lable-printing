@@ -14,7 +14,7 @@ import {
   getDataPaths, saveDrugs, saveItemLocations, saveGtinMap, getDrugs,
   saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot,
 } from './storage'
-import { extractMobileShelf, extractEV54Drugs } from './excelImporter'
+import { extractMobileShelf, extractEV54Drugs, mobileShelfSheet } from './excelImporter'
 import { isTauri }      from './tauriStorage'
 import { parseStockReport, stockReportErrorText, summariseItems } from './stockReport'
 import { stockSnapshot } from './expiryList'
@@ -94,10 +94,9 @@ export async function loadMobileShelfXls(path) {
   const binary = await invoke('read_binary_file', { path })
   const arr    = new Uint8Array(binary)
   const wb     = XLSX.read(arr, { type: 'array' })
-  const ws     = wb.Sheets[wb.SheetNames[0]]
-  const rows   = XLSX.utils.sheet_to_json(ws)
+  const sheets = Object.fromEntries(wb.SheetNames.map(n => [n, XLSX.utils.sheet_to_json(wb.Sheets[n])]))
   const map    = {}
-  for (const { itemCode, bin } of extractMobileShelf(rows)) {
+  for (const { itemCode, bin } of extractMobileShelf(mobileShelfSheet(sheets))) {
     if (itemCode && bin) map[itemCode] = bin
   }
   return map
