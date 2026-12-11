@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import Icon from './Icon'
 import { formatExpiry, classifyScannedInput } from '../utils/barcodeDecoder'
 import { findDrugByCode, getExpAfterOpenDays, getSettings } from '../utils/storage'
 import { resolveGtinScan } from '../utils/scanLookup'
@@ -297,9 +298,11 @@ export default function SmallLabelPrint({ navigate }) {
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: [0, -8, 8, -8, 0] }}
                       exit={{ opacity: 0 }}
-                      style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12, fontWeight: 600 }}
+                      className="notice notice-danger"
+                      style={{ marginBottom: 12, fontWeight: 600 }}
                     >
-                      ⚠ {error}
+                      <Icon name="alert-triangle" size={15} />
+                      <span>{error}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -322,7 +325,7 @@ export default function SmallLabelPrint({ navigate }) {
                       {ipop === 'IP' && (
                         <div style={{ marginTop: 8 }}>
                           <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 3 }}>
-                            Use Before date {(!exp || exp === 'na----') && <span style={{ color: 'var(--danger)' }}>(blank → printed as underline)</span>}
+                            Use Before date {(!exp || exp === 'na----') && <span style={{ color: 'var(--danger-text)' }}>(blank → printed as underline)</span>}
                           </label>
                           <input
                             className="form-input"
@@ -336,13 +339,13 @@ export default function SmallLabelPrint({ navigate }) {
                       {ipop !== 'IP' && exp && <div style={{ fontSize: 13, marginTop: 4 }}>Use before: <strong>{exp}</strong></div>}
                       <div style={{ marginTop: 8 }}>
                         <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 3 }}>
-                          Lot / batch number {(!lot || lot === 'na----') && <span style={{ color: 'var(--danger)' }}>(blank → printed as underline)</span>}
+                          Lot / batch number {(!lot || lot === 'na----') && <span style={{ color: 'var(--danger-text)' }}>(blank → printed as underline)</span>}
                         </label>
                         <input
                           ref={lotRef}
                           className="form-input"
-                          style={{ width: 200, fontSize: 13, fontFamily: 'monospace' }}
-                          placeholder="Type the lot / batch number (or leave blank for underline)"
+                          style={{ width: 400, maxWidth: '100%', fontSize: 13, fontFamily: 'monospace' }}
+                          placeholder="Enter lot / batch number (blank = underline)"
                           value={lot && lot !== 'na----' ? lot : ''}
                           onChange={e => setLot(e.target.value)}
                           onKeyDown={e => {
@@ -352,7 +355,7 @@ export default function SmallLabelPrint({ navigate }) {
                         />
                       </div>
                       <div style={{ marginTop: 16 }}>
-                        <button className="btn btn-primary" onClick={handlePrint}>🖨 Print Label</button>
+                        <button className="btn btn-primary" onClick={handlePrint}><Icon name="printer" size={15} /> Print Label</button>
                         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={clearLabel}>Clear</button>
                       </div>
                     </div>
@@ -363,8 +366,9 @@ export default function SmallLabelPrint({ navigate }) {
           ) : (
             <motion.div key="shortexp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <div className="card">
-                <div style={{ background: '#fef9c3', border: '1px solid #fde68a', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: 13 }}>
-                  ℹ For drugs opened from a vial/bottle — expiry is calculated from today based on pre-set rules.
+                <div className="notice notice-info" style={{ marginBottom: 16 }}>
+                  <Icon name="info" size={16} />
+                  <span>For drugs opened from a vial/bottle — expiry is calculated from today based on pre-set rules.</span>
                 </div>
                 <div className="form-group">
                   <label className="form-label">Item Code or Scan</label>
@@ -391,9 +395,11 @@ export default function SmallLabelPrint({ navigate }) {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1, x: [0, -8, 8, -8, 0] }}
                       exit={{ opacity: 0 }}
-                      style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 12 }}
+                      className="notice notice-danger"
+                      style={{ marginBottom: 12, fontWeight: 600 }}
                     >
-                      ⚠ {error}
+                      <Icon name="alert-triangle" size={15} />
+                      <span>{error}</span>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -411,7 +417,7 @@ export default function SmallLabelPrint({ navigate }) {
                       <div style={{ fontSize: 13, marginBottom: 2 }}>Use before: <strong>{exp}</strong></div>
                       <div style={{ fontSize: 13 }}>Batch: <strong>{lot}</strong></div>
                       <div style={{ marginTop: 16 }}>
-                        <button className="btn btn-primary" onClick={handlePrint}>🖨 Print Label</button>
+                        <button className="btn btn-primary" onClick={handlePrint}><Icon name="printer" size={15} /> Print Label</button>
                         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 8 }} onClick={() => { clearLabel(); setShortExpInput('') }}>Clear</button>
                       </div>
                     </div>

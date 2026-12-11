@@ -9,8 +9,8 @@ import { addDaysISO, fmtDDMMMYYYY, STATUS_STYLE, todayISO } from './expiryUi'
 
 const LOCATION_CHIPS = [
   { key: 'bin',    label: 'Bin shelf',    bg: 'var(--primary-50)', fg: 'var(--primary-800)' },
-  { key: 'mobile', label: 'Mobile shelf', bg: '#dcfce7',           fg: '#166534' },
-  { key: 'main',   label: 'Main store',   bg: '#fef3c7',           fg: '#92400e' },
+  { key: 'mobile', label: 'Mobile shelf', bg: 'var(--success-bg)', fg: 'var(--success)' },
+  { key: 'main',   label: 'Main store',   bg: 'var(--warning-bg)', fg: 'var(--warning-text)' },
 ]
 
 function itemLocations(code, mainStore) {
@@ -44,14 +44,14 @@ function ItemDetail({ drug, report, mainStore }) {
   const locations = itemLocations(code, mainStore)
   const total = lots.reduce((sum, l) => sum + l.qty, 0)
   return (
-    <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden', borderTop: '4px solid var(--primary-800, #1e40af)' }}>
+    <div className="ds-card" style={{ marginTop: 16, padding: 0, overflow: 'hidden', borderTop: '4px solid var(--primary-700)' }}>
       <div style={{ padding: '12px 16px', display: 'flex', gap: 24, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div>
           <div style={{ font: '700 18px var(--font-mono)' }}>{drug.itemCode}</div>
           <div style={{ fontSize: 14 }}>{drug.name}</div>
         </div>
         <Locations locations={locations} />
-        <div style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12, color: 'var(--text-muted)' }}>
+        <div style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
           <div>Last update</div>
           <div style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', fontWeight: 600 }}>
             {report.reportDateText || 'no Stock Report'}
@@ -92,17 +92,32 @@ function ItemDetail({ drug, report, mainStore }) {
   )
 }
 
-export default function ItemEnquiry({ items, report }) {
+export default function ItemEnquiry({ items, report, initialQuery }) {
   const [q, setQ]             = useState('')
   const [days, setDays]       = useState('')
+  const [dataVersion, setDataVersion] = useState(0)
   const [mainStore, setMainStore] = useState(getMainStoreLocators)
+
   useEffect(() => {
-    const reload = () => setMainStore(getMainStoreLocators())
+    if (initialQuery && typeof initialQuery.text === 'string') {
+      setQ(initialQuery.text)
+    }
+  }, [initialQuery])
+
+  useEffect(() => {
+    const reload = () => {
+      setMainStore(getMainStoreLocators())
+      setDataVersion(v => v + 1)
+    }
+    window.addEventListener('sml:data-refreshed', reload)
     window.addEventListener('sml:main-store-locators', reload)
-    return () => window.removeEventListener('sml:main-store-locators', reload)
+    return () => {
+      window.removeEventListener('sml:data-refreshed', reload)
+      window.removeEventListener('sml:main-store-locators', reload)
+    }
   }, [])
 
-  const drugs = useMemo(() => getDrugs(), [])
+  const drugs = useMemo(() => getDrugs(), [dataVersion])
   const gtinMap = useMemo(() => {
     const map = {}
     const raw = getGtinMap()
@@ -111,7 +126,7 @@ export default function ItemEnquiry({ items, report }) {
       if (!map[code]) map[code] = gtin
     })
     return map
-  }, [])
+  }, [dataVersion])
 
   const ref40 = fmtDDMMMYYYY(addDaysISO(280))
   const ref26 = fmtDDMMMYYYY(addDaysISO(182))
@@ -145,12 +160,11 @@ export default function ItemEnquiry({ items, report }) {
 
   return (
     <div>
-      {/* Reference-dates + day-calculator widget */}
       <div
         className="ds-card"
         style={{
           padding: '12px 16px', marginBottom: 12, display: 'flex',
-          gap: 24, flexWrap: 'wrap', alignItems: 'center', fontSize: 13,
+          gap: 24, flexWrap: 'wrap', alignItems: 'center', fontSize: 13, fontVariantNumeric: 'tabular-nums',
         }}
       >
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -164,16 +178,14 @@ export default function ItemEnquiry({ items, report }) {
           <label htmlFor="day-calc" style={{ fontWeight: 600 }}>Days:</label>
           <input
             id="day-calc"
+            className="form-input"
             type="number"
             min="1"
             step="1"
             value={days}
             onChange={e => setDays(e.target.value.replace(/[^0-9]/g, ''))}
             placeholder="e.g. 100"
-            style={{
-              width: 90, padding: '4px 8px', border: '1px solid var(--border)',
-              borderRadius: 6, fontFamily: 'var(--font-mono)', fontSize: 13,
-            }}
+            style={{ width: 96, padding: '5px 8px', fontFamily: 'var(--font-mono)', fontSize: 13 }}
           />
           {daysValid && (
             <span style={{ color: 'var(--text)' }}>
@@ -186,24 +198,18 @@ export default function ItemEnquiry({ items, report }) {
 
       <div className="ds-card" style={{ padding: '16px 18px' }}>
         <div style={{ position: 'relative' }}>
-          <div style={{ position: 'absolute', left: 16, top: 18, color: 'var(--text-subtle)' }}>
-            <Icon name="search" size={20} />
+          <div style={{ position: 'absolute', left: 16, top: 16, color: 'var(--text-subtle)', pointerEvents: 'none' }}>
+            <Icon name="search" size={18} />
           </div>
           <input
             autoFocus
+            className="enquiry-search-input"
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder="Search drug name, item code, or GTIN…"
-            style={{
-              width: '100%', boxSizing: 'border-box',
-              padding: '16px 16px 16px 48px',
-              border: '1px solid var(--border)', borderRadius: 12,
-              font: '500 16px var(--font)', outline: 'none',
-              background: 'var(--surface2)', color: 'var(--text)',
-            }}
           />
         </div>
-        <div style={{ display: 'flex', gap: 14, marginTop: 14, fontSize: 12, color: 'var(--text-subtle)' }}>
+        <div style={{ display: 'flex', gap: 14, marginTop: 12, fontSize: 12, color: 'var(--text-subtle)' }}>
           <span>{filtered.length} of {drugs.length} drugs</span>
           <span>·</span>
           <span>Type a full item code to see every lot</span>
@@ -244,7 +250,9 @@ export default function ItemEnquiry({ items, report }) {
                     {longestLot ? (
                       <span>
                         {itemStatus && (
-                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: itemStatus.color, marginRight: 4 }}>⚠</span>
+                          <span title={`Earliest lot ${item.earliest.lot} expires ${fmtDDMMMYYYY(item.earliest.expDate)}`} style={{ color: itemStatus.color, marginRight: 5, display: 'inline-flex', verticalAlign: 'text-bottom' }}>
+                            <Icon name="alert-triangle" size={13} />
+                          </span>
                         )}
                         <b>{fmtDDMMMYYYY(longestLot.expDate)}</b>
                         {item.lotCount > 1 && (

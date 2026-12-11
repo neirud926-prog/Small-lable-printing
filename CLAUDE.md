@@ -106,6 +106,7 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 - Page tabs: Item Enquiry | Short Exp item (Main Store) = card + Expiry Filter below it
 - Main Store locator: newest `stock_nlt_YYYYMMDD.txt` in `\\pmhpha-nas01\pmhpharmacy\PMS share\PHS Monthly Download\NLT` (`src/utils/mainStoreLocator.js`): no header, column 6 = locator, item code column detected; `MAIN.` locators kept, shown without `MAIN.`; re-read every 15 min after 09:30 until today's file is in (`App.jsx`)
 - Default Stock Report folder: `\\nltpha-nas01\PharmShare\Small Label\StockOnhand`
+- Default Data File path: `\\nltpha-nas01\PharmShare\Programme Data\AppData\small-label-data.json` (`src/utils/tauriStorage.js`); startup opens the UI immediately from the cached Data File and refreshes all configured Data Sources in parallel in the background with a 15s per-source timeout (`docs/adr/0003-background-data-source-refresh.md`)
 - List tables page 10 rows by default (`src/components/Pager.jsx`); a full item code in Item Enquiry opens its lots, locations (bin shelf, mobile shelf, main store) and the report time
 - CI builds the portable exe only (`tauri build --no-bundle`)
 - Settings → Data Sources → Stock Report: a folder (newest `HA__INV_Stock_onhand_with_lot*` file is read) or one file
@@ -121,3 +122,21 @@ src-tauri/src/printing.rs  WebView2 silent print (ported from Tiny-2Dcode-Printi
 - Binary merge conflicts (`release/*.exe`, `release/*.msi`) happen when merging
   main into feature branch; resolve with `git checkout --ours` (keep branch version)
 - `[skip ci]` anywhere in a squash-merge commit body will suppress the build trigger
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues (`neirud926-prog/Small-lable-printing`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
+
+### Development workflow
+
+Always work in `poteto-mode` and run the `no-comments` skill after developing new features or fixes.

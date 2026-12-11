@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import Icon from './Icon'
 import logo from '../assets/logo-nlth.jpg'
 import { useApp } from '../utils/AppContext'
+import { getSettings } from '../utils/storage'
 import UnlockDialog from './UnlockDialog'
 
 const ALL_NAV = [
@@ -34,10 +35,44 @@ const SUBTITLE = {
   settings:       'Printer, fonts, data sources, and PIN.',
 }
 
-export default function AppShell({ view, onNav, children, onGlobalSearch }) {
+function SyncPill({ syncState, onRetrySync }) {
+  if (!syncState || syncState.status === 'idle') return null
+  if (syncState.status === 'syncing') {
+    const progress = syncState.total > 0 ? ` ${syncState.done}/${syncState.total}` : ''
+    return (
+      <span className="sync-pill sync-pill--syncing" title="Refreshing Data Sources in the background">
+        <Icon name="refresh-cw" size={12} style={{ animation: 'spin 0.9s linear infinite' }} />
+        Refreshing{progress}
+      </span>
+    )
+  }
+  if (syncState.status === 'done') {
+    return (
+      <span className="sync-pill sync-pill--done">
+        <Icon name="check" size={12} />
+        Synced
+      </span>
+    )
+  }
+  const detail = syncState.errors?.join(' | ') || 'One or more Data Sources could not be refreshed'
+  return (
+    <button
+      type="button"
+      className="sync-pill sync-pill--warn"
+      onClick={onRetrySync}
+      title={`${detail} — click to retry`}
+    >
+      <Icon name="alert-triangle" size={12} />
+      Sync issue ({syncState.errors?.length || 1}) · Retry
+    </button>
+  )
+}
+
+export default function AppShell({ view, onNav, children, onGlobalSearch, syncState, onRetrySync }) {
   const crumb = CRUMB[view] || CRUMB.dashboard
   const { effectiveFlags, sessionUnlocked, computerName, unlock, lock } = useApp()
   const [unlockOpen, setUnlockOpen] = useState(false)
+  const activeLocation = getSettings().location || 'IP/OP'
 
   const visibleNav = ALL_NAV.filter(n => !n.flag || effectiveFlags[n.flag] === true)
 
@@ -89,12 +124,10 @@ export default function AppShell({ view, onNav, children, onGlobalSearch }) {
               <Icon name="unlock" size={16} />
             </button>
           )}
-          <div className="rail-foot" style={{ marginTop: 8 }}>
-            <div className="rail-avatar">RX</div>
-            <div className="rail-foot-meta">
-              {computerName || 'RxStation'}
-              <small>Pharmacy workstation</small>
-            </div>
+          <div className="rail-avatar">RX</div>
+          <div className="rail-foot-meta">
+            {computerName || 'RxStation'}
+            <small>Pharmacy workstation</small>
           </div>
         </div>
       </aside>
@@ -116,21 +149,14 @@ export default function AppShell({ view, onNav, children, onGlobalSearch }) {
             />
           </div>
           <div className="top-actions">
-            <span className="chip"><span className="dot" />IP/OP</span>
+            <SyncPill syncState={syncState} onRetrySync={onRetrySync} />
+            <span className="chip"><span className="dot" />{activeLocation}</span>
           </div>
         </header>
 
         {sessionUnlocked && (
-          <div
-            style={{
-              margin: '0 0 14px 0', padding: '10px 14px',
-              background: 'var(--danger-bg, #fde4e4)', color: 'var(--danger, #b91c1c)',
-              border: '1px solid var(--danger, #b91c1c)', borderRadius: 10,
-              fontSize: 13, fontWeight: 600,
-              display: 'flex', alignItems: 'center', gap: 10,
-            }}
-          >
-            <span>⚠️</span>
+          <div className="notice notice-danger" style={{ margin: '14px 28px 0', fontWeight: 600 }}>
+            <Icon name="alert-triangle" size={16} />
             <span>
               Developer unlock active on <code>{computerName || 'this PC'}</code> —
               please do not import any data from this PC.

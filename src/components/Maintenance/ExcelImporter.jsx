@@ -210,8 +210,8 @@ export default function ExcelImporter() {
               </div>
             </div>
 
-            <div className="card" style={{ backgroundColor: 'var(--bg)', borderLeft: '4px solid var(--info)' }}>
-              <div style={{ fontSize: 12, lineHeight: 1.6, color: 'var(--text-muted)' }}>
+            <div className="notice notice-info" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 4 }}>
+              <div style={{ fontSize: 12, lineHeight: 1.6 }}>
                 <strong>Expected columns for {currentMode.label}:</strong>
                 {mode === 'drugs' && (
                   <div>itemCode, name, unit, isSpecial (yes/no)</div>
@@ -298,15 +298,8 @@ export default function ExcelImporter() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              style={{
-                marginTop: 12,
-                padding: 12,
-                borderRadius: 6,
-                fontSize: 13,
-                backgroundColor: message.startsWith('✓') ? 'rgba(76, 175, 80, 0.1)' : 'rgba(244, 67, 54, 0.1)',
-                color: message.startsWith('✓') ? 'var(--success)' : 'var(--danger)',
-                borderLeft: `4px solid ${message.startsWith('✓') ? 'var(--success)' : 'var(--danger)'}`,
-              }}
+              className={`notice ${message.startsWith('✓') ? 'notice-success' : 'notice-danger'}`}
+              style={{ marginTop: 12 }}
             >
               {message}
             </motion.div>

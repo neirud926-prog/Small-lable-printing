@@ -125,6 +125,21 @@ export function mobileShelfSheet(sheets) {
   return sheets[located ?? names[0]] || []
 }
 
+export function parseMobileShelfWorkbook(arr) {
+  const meta = XLSX.read(arr, { type: 'array', bookSheets: true })
+  const summaryName = meta.SheetNames.find(
+    n => n.trim().toLowerCase() === MOBILE_SHELF_SHEET.toLowerCase()
+  )
+  if (summaryName) {
+    const wb = XLSX.read(arr, { type: 'array', sheets: [summaryName] })
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[summaryName])
+    if (hasItemCodeAndLocation(rows)) return extractMobileShelf(rows)
+  }
+  const wb = XLSX.read(arr, { type: 'array' })
+  const sheets = Object.fromEntries(wb.SheetNames.map(n => [n, XLSX.utils.sheet_to_json(wb.Sheets[n])]))
+  return extractMobileShelf(mobileShelfSheet(sheets))
+}
+
 // Same column conventions as extractLocations (Item Code + Bin No.), but stored
 // in a separate table because these bins live on a mobile shelf dedicated to
 // EV54 refill — they take display priority over the general item location.

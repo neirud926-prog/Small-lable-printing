@@ -95,7 +95,7 @@ function ExpiryCard({ items, report, onPick }) {
           </button>
         ))}
         <button type="button" className="btn btn-primary btn-sm" style={{ marginLeft: 8 }} onClick={print} disabled={shown.length === 0}>
-          🖨 Print report
+          <Icon name="printer" size={14} /> Print report
         </button>
       </div>
       <div style={{ borderTop: '1px solid var(--border)' }}>
@@ -112,14 +112,15 @@ function ExpiryCard({ items, report, onPick }) {
               title="Show this item's lots"
               style={{
                 display: 'flex', gap: 10, width: '100%', textAlign: 'left',
-                padding: '6px 14px', border: 'none', borderBottom: '1px solid var(--border)',
+                padding: '6px 14px', border: 'none', borderBottom: '1px solid var(--border-soft)',
                 background: style.background, cursor: 'pointer', fontSize: 13, color: 'var(--text)',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
               <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: style.color, minWidth: 64 }}>{item.itemCode}</span>
               <span>{item.name}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, fontWeight: 700 }}>
-                {added.has(item.itemCode) && <span style={{ color: 'var(--primary-800, #1e40af)' }}>NEW</span>}
+                {added.has(item.itemCode) && <span style={{ color: 'var(--primary-800)' }}>NEW</span>}
                 {item.weeks < 0 && <span style={{ color: style.color }}>EXPIRED</span>}
               </span>
             </button>
@@ -132,7 +133,7 @@ function ExpiryCard({ items, report, onPick }) {
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ color: 'var(--text-muted)' }}>Compare with</span>
-              <select value={base.key} onChange={e => setBaseKey(e.target.value)} style={{ fontSize: 12, padding: '2px 6px' }}>
+              <select value={base.key} onChange={e => setBaseKey(e.target.value)} style={{ fontSize: 12, padding: '2px 6px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--surface)' }}>
                 {bases.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}
               </select>
               <span><b>{comparison.removed.length}</b> removed · <b>{comparison.added.length}</b> new</span>
@@ -158,7 +159,7 @@ function ExpiryCard({ items, report, onPick }) {
   )
 }
 
-export default function Dashboard() {
+export default function Dashboard({ initialQuery }) {
   const [version, setVersion] = useState(0)
   const [tab, setTab] = useState('enquiry')
   const [filterItem, setFilterItem] = useState('')
@@ -169,6 +170,20 @@ export default function Dashboard() {
   const report = useMemo(() => getStockReport(), [version])
   const today = todayISO()
   const items = useMemo(() => summariseItems(report.lots, today), [report, today])
+
+  useEffect(() => {
+    if (initialQuery && typeof initialQuery.text === 'string') {
+      setTab('enquiry')
+    }
+  }, [initialQuery])
+
+  useEffect(() => {
+    const onRefresh = (e) => {
+      if (e.detail?.key === 'stockReport') setVersion(v => v + 1)
+    }
+    window.addEventListener('sml:data-refreshed', onRefresh)
+    return () => window.removeEventListener('sml:data-refreshed', onRefresh)
+  }, [])
 
   useEffect(() => {
     if (report.reportDate && !getStockHistory().some(s => s.reportDate === report.reportDate)) {
@@ -216,7 +231,7 @@ export default function Dashboard() {
     <div>
       <div className="ds-card" style={{ padding: '10px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 13 }}>
         <span style={{ fontWeight: 600 }}>Stock Report</span>
-        <span style={{ color: 'var(--text-subtle)' }} title={report.file || ''}>
+        <span style={{ color: 'var(--text-subtle)', fontVariantNumeric: 'tabular-nums' }} title={report.file || ''}>
           {loaded ? `${report.reportDateText} · ${report.lots.length} lots` : 'not imported'}
         </span>
         <div style={{ flex: 1 }} />
@@ -225,6 +240,7 @@ export default function Dashboard() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={importFile} disabled={busy}>Import file…</button>
             <button
               type="button" className="btn btn-ghost btn-sm" title="Refresh from Settings → Data Sources"
+              aria-label="Refresh Stock Report"
               onClick={refresh} disabled={busy}
               style={{ display: 'flex', alignItems: 'center', padding: '6px 10px' }}
             >
@@ -235,21 +251,17 @@ export default function Dashboard() {
       </div>
 
       {isOld && (
-        <div style={{
-          padding: '8px 12px', marginBottom: 12, borderRadius: 8, fontSize: 13, fontWeight: 600,
-          background: '#fef9c3', border: '1px solid #fde68a', color: '#854d0e',
-        }}>
-          ⚠ Stock Report from {fmtDDMMMYYYY(report.reportDate)} — refresh for today's stock.
+        <div className="notice notice-warning" style={{ marginBottom: 12, fontWeight: 600 }}>
+          <Icon name="alert-triangle" size={15} />
+          <span>Stock Report from {fmtDDMMMYYYY(report.reportDate)} — refresh for today's stock.</span>
         </div>
       )}
 
       {message && (
-        <div style={{
-          padding: '8px 12px', marginBottom: 12, borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-mono)',
-          background: message.startsWith('✓') ? 'var(--success-bg, #ecfdf5)' : 'var(--danger-bg, #fef2f2)',
-          color: message.startsWith('✓') ? 'var(--success)' : 'var(--danger)',
-          border: `1px solid ${message.startsWith('✓') ? 'var(--success)' : 'var(--danger)'}`,
-        }}>
+        <div
+          className={`notice ${message.startsWith('✓') ? 'notice-success' : 'notice-danger'}`}
+          style={{ marginBottom: 12, fontSize: 12, fontFamily: 'var(--font-mono)' }}
+        >
           {message}
         </div>
       )}
@@ -260,7 +272,7 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {tab === 'enquiry' ? <ItemEnquiry items={items} report={report} /> : (
+      {tab === 'enquiry' ? <ItemEnquiry items={items} report={report} initialQuery={initialQuery} /> : (
         <>
           {loaded
             ? <ExpiryCard items={items} report={report} onPick={pickItem} />

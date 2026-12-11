@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import AppShell from './components/AppShell'
 import Dashboard from './components/Dashboard'
@@ -33,13 +33,16 @@ export default function App() {
 function AppInner() {
   const [view,        setView]        = useState('dashboard')
   const [connected,   setConnected]   = useState(false)
-  const [loading,     setLoading]     = useState(true)    // while tryRestore() runs
-  const [remoteAlert, setRemoteAlert] = useState(false)   // another PC changed data
-  const [needReconnect, setNeedReconnect] = useState(false) // had file, lost permission
-  const [printError,  setPrintError]  = useState(null)    // silent print failure message
+  const [loading,     setLoading]     = useState(true)
+  const [remoteAlert, setRemoteAlert] = useState(false)
+  const [needReconnect, setNeedReconnect] = useState(false)
+  const [printError,  setPrintError]  = useState(null)
+  const [globalQuery, setGlobalQuery] = useState(null)
+  const [syncState,   setSyncState]   = useState({ status: 'idle', done: 0, total: 0, errors: [] })
+  const syncRunningRef = useRef(false)
+  const syncClearRef   = useRef(null)
   const { effectiveFlags } = useApp()
 
-  // Always-allowed views (independent of profile flags).
   const ALWAYS_ALLOWED = new Set(['dashboard'])
   const VIEW_FLAG = {
     smalllabel:     'enableSmallLabel',
@@ -58,11 +61,36 @@ function AppInner() {
     if (!isViewAllowed(view)) setView('dashboard')
   }, [effectiveFlags, view])
 
-  // On mount: connect to the data file first, then seed if truly empty.
+  const runBackgroundSync = useCallback(async () => {
+    if (!isTauri() || syncRunningRef.current) return
+    syncRunningRef.current = true
+    clearTimeout(syncClearRef.current)
+    setSyncState({ status: 'syncing', done: 0, total: 0, errors: [] })
+    try {
+      const res = await autoLoad({
+        onProgress: ({ done, total }) => {
+          setSyncState(prev => ({ ...prev, status: 'syncing', done, total }))
+        },
+      })
+      if (res?.skipped) {
+        setSyncState({ status: 'idle', done: 0, total: 0, errors: [] })
+      } else if (res?.errors?.length) {
+        setSyncState({ status: 'warn', done: 0, total: 0, errors: res.errors })
+      } else {
+        setSyncState({ status: 'done', done: 0, total: 0, errors: [] })
+        syncClearRef.current = setTimeout(() => {
+          setSyncState(s => (s.status === 'done' ? { status: 'idle', done: 0, total: 0, errors: [] } : s))
+        }, 2500)
+      }
+    } catch (e) {
+      setSyncState({ status: 'warn', done: 0, total: 0, errors: [e?.message || String(e)] })
+    } finally {
+      syncRunningRef.current = false
+    }
+  }, [])
+
   useEffect(() => {
     async function init() {
-      // 1. Native app — connect to the data file BEFORE seeding so the seed
-      //    lands on disk (and in any shared file) instead of localStorage only.
       let tauriReady = false
       if (isTauri()) {
         try {
@@ -72,8 +100,6 @@ function AppInner() {
         }
       }
 
-      // 2. Bundled seed — runs AFTER initTauri() so importAllData() reaches
-      //    ts.setAll() and persists every seeded key to the data file.
       try {
         if (isFreshInstall()) {
           await seedFromBundle(seedData)
@@ -84,41 +110,34 @@ function AppInner() {
       }
 
       if (tauriReady) {
-        try { await autoLoad() } catch (e) { console.warn('autoLoad failed:', e) }
-        setConnected(true); setLoading(false); return
+        setConnected(true)
+        setLoading(false)
+        runBackgroundSync()
+        return
       }
 
-      // 3. Browser fallback — previously-picked shared file (File System Access API)
       if (await tryRestore()) { setConnected(true); setLoading(false); return }
-
-      // 4. Had a file before but lost permission — minimal reconnect prompt
       if (hasStoredHandle()) { setNeedReconnect(true); setLoading(false); return }
-
-      // 5. Nothing found — show the connect screen
       setLoading(false)
     }
     init()
-  }, [])
+    return () => clearTimeout(syncClearRef.current)
+  }, [runBackgroundSync])
 
-  // Wire up remote-change banner for file-picker mode (Tauri mode has no remote sync).
   useEffect(() => {
     onRemoteChange(() => setRemoteAlert(true))
   }, [])
 
-  // The Main Store locator file is replaced daily around 09:30: once it is due, re-read it every 15 minutes until today's is in.
   useEffect(() => {
     if (!connected || !isTauri()) return
     async function refreshMainStoreWhenDue() {
       if (!mainStoreFileIsDue(getMainStoreLocators().fileDate)) return
-      const r = await refreshSource('mainStoreLocator', getDataPaths().mainStoreLocator)
-      if (r.loaded) window.dispatchEvent(new CustomEvent('sml:main-store-locators'))
+      await refreshSource('mainStoreLocator', getDataPaths().mainStoreLocator)
     }
-    refreshMainStoreWhenDue()
     const timer = setInterval(refreshMainStoreWhenDue, 15 * 60 * 1000)
     return () => clearInterval(timer)
   }, [connected])
 
-  // Listen for silent-print errors dispatched by labelPrint.js
   useEffect(() => {
     const handler = (e) => setPrintError(e.detail)
     window.addEventListener('sml:print-error', handler)
@@ -126,8 +145,11 @@ function AppInner() {
   }, [])
 
   const navigate = (page) => setView(page)
+  const handleGlobalSearch = (text) => {
+    setGlobalQuery({ text, seq: Date.now() })
+    setView('dashboard')
+  }
 
-  // ── Loading splash ─────────────────────────────────────────────────────────
   if (loading) {
     return (
       <div style={{
@@ -135,14 +157,12 @@ function AppInner() {
         justifyContent: 'center', background: 'var(--bg)',
       }}>
         <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
-          <div style={{ fontSize: 36, marginBottom: 12 }}>⏳</div>
           Connecting to data file…
         </div>
       </div>
     )
   }
 
-  // ── Minimal reconnect prompt (had file, lost permission) ─────────────────
   if (needReconnect) {
     const storedName = localStorage.getItem('sml_connectedFileName') || 'your data file'
     return (
@@ -155,7 +175,6 @@ function AppInner() {
           animate={{ opacity: 1, y: 0 }}
           style={{ maxWidth: 400, width: '100%', textAlign: 'center' }}
         >
-          <div style={{ fontSize: 44, marginBottom: 12 }}>🔐</div>
           <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>Permission Required</div>
           <div style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20, lineHeight: 1.6 }}>
             Chrome needs permission to access your data file:<br />
@@ -177,7 +196,7 @@ function AppInner() {
               }
             }}
           >
-            📂 Reconnect to File
+            Reconnect to File
           </button>
           <div style={{ marginTop: 8 }}>
             <button
@@ -193,40 +212,32 @@ function AppInner() {
     )
   }
 
-  // ── File picker screen (first run or after disconnect) ─────────────────────
   if (!connected) {
     return <FileConnect onConnected={() => setConnected(true)} />
   }
 
-  // ── Main app (AppShell wraps all destinations) ─────────────────────────────
   const renderView = () => {
     switch (view) {
-      case 'dashboard':      return <Dashboard        navigate={navigate} key="dashboard" />
+      case 'dashboard':      return <Dashboard        navigate={navigate} initialQuery={globalQuery} key="dashboard" />
       case 'smalllabel':     return <SmallLabelPrint  navigate={navigate} key="smalllabel" />
       case 'reconstitution': return <Reconstitution   navigate={navigate} key="reconstitution" />
       case 'maintenance':    return <Maintenance      navigate={navigate} key="maintenance" />
       case 'ev54tools':      return <EV54Tools        navigate={navigate} key="ev54tools" />
       case 'settings':       return <Settings         navigate={navigate} key="settings" />
-      default:               return <Dashboard        navigate={navigate} key="dashboard" />
+      default:               return <Dashboard        navigate={navigate} initialQuery={globalQuery} key="dashboard" />
     }
   }
 
   return (
-    <AppShell view={view} onNav={navigate}>
-      {/* Silent-print error banner */}
+    <AppShell view={view} onNav={navigate} onGlobalSearch={handleGlobalSearch} syncState={syncState} onRetrySync={runBackgroundSync}>
       <AnimatePresence>
         {printError && (
           <motion.div
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0,   opacity: 1 }}
             exit={{   y: -12, opacity: 0 }}
-            style={{
-              marginBottom: 14,
-              background: 'var(--danger-bg)', color: 'var(--danger)',
-              padding: '10px 14px', borderRadius: 10, border: '1px solid var(--danger)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              fontSize: 13, gap: 12,
-            }}
+            className="notice notice-danger"
+            style={{ marginBottom: 14, justifyContent: 'space-between' }}
           >
             <span>Print error: {printError}</span>
             <button className="btn btn-sm btn-ghost" onClick={() => setPrintError(null)}>Dismiss</button>

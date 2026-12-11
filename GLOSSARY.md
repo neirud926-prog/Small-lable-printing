@@ -50,3 +50,21 @@ A table of **Lots** whose **Weeks to Expiry** fall in a range the user sets.
 **Item Enquiry**:
 Search by item code or name, showing location, stock expiry and expiry after opening.
 _Avoid_: Drug Enquiry
+
+## Data
+
+**Data File**:
+The shared JSON file storing RxStation's pharmacy records, settings, and cached imports across workstations.
+_Avoid_: local DB, backup file
+
+**Data Source**:
+An external pharmacy file or folder (such as PHQ, Item Location, **Mobile Shelf**, GTIN Database, **Stock Report**, or **Main Store Locator**) imported into the **Data File**.
+_Avoid_: feed, input sheet
+
+**Mobile Shelf**:
+The bin assignment table for EV54 refill stock on the pharmacy's mobile shelves and wooden cabinets.
+_Avoid_: MS sheet, cabinet list
+
+**Main Store Locator**:
+The daily Main Store shelf position of each item from the HA store-location export, shown without its `MAIN.` prefix.
+_Avoid_: warehouse bin, NLT stock text

@@ -2,7 +2,7 @@
  * storage.js — unified data layer
  *
  * Priority:
- *   1. TAURI   (native fs at D:\SmallLabel\small-label-data.json) — default in app
+ *   1. TAURI   (native fs at \\nltpha-nas01\PharmShare\Programme Data\AppData\small-label-data.json)
  *   2. FILE    (shared JSON via File System Access API)            — browser fallback
  *   3. LOCAL   (localStorage)                                      — last-resort fallback
  *
@@ -22,7 +22,10 @@ function lsGet(key, fallback) {
   }
 }
 function lsSet(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* quota */ }
+  try {
+    const next = JSON.stringify(value)
+    if (localStorage.getItem(key) !== next) localStorage.setItem(key, next)
+  } catch {}
 }
 
 function load(key, fallback) {
@@ -36,6 +39,11 @@ function save(key, value) {
   if (ts.isConnected())      return ts.set(key, value)
   if (fs.isConnected())      return fs.set(key, value)
   return Promise.resolve()
+}
+
+export async function runStorageBatch(fn) {
+  if (ts.isConnected()) return ts.runBatch(fn)
+  return fn()
 }
 
 // ── Key constants ─────────────────────────────────────────────────────────────

@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T20:02:00Z",
+  "title": "Design System: RxStation · NLTH",
+  "extensions": {
+    "colorMeta": {
+      "sage-primary": {
+        "role": "primary",
+        "displayName": "Pale Pharmacy Sage",
+        "canonical": "#8AA380",
+        "tonalRamp": ["#2D3629", "#4E5B47", "#5B6E52", "#788F6E", "#8AA380", "#AFC1A7", "#E2EADF", "#F1F5F0"]
+      },
+      "sage-action": {
+        "role": "primary",
+        "displayName": "Sage Action",
+        "canonical": "#5B6E52",
+        "tonalRamp": ["#252D21", "#3A4634", "#4E5B47", "#5B6E52", "#788F6E", "#9AB090", "#CBD8C5", "#F1F5F0"]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Linen Paper",
+        "canonical": "#F6F5F2",
+        "tonalRamp": ["#1B1916", "#2E2B26", "#5E5A50", "#6B665B", "#C5C0B5", "#DDD9D0", "#F2F0EB", "#FAF9F6"]
+      },
+      "status-danger": {
+        "role": "semantic",
+        "displayName": "Short Expiry Danger",
+        "canonical": "#93372E",
+        "tonalRamp": ["#4A1914", "#70261F", "#93372E", "#A8443A", "#C46B62", "#E2B9B2", "#F4DDD9", "#FCF4F3"]
+      },
+      "status-warning": {
+        "role": "semantic",
+        "displayName": "Near Expiry Warning",
+        "canonical": "#7B5410",
+        "tonalRamp": ["#3E2A06", "#5D400A", "#7B5410", "#B8862E", "#CFA455", "#E5D09A", "#F6ECD3", "#FCF8EE"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Page titles inside the top view header." },
+      "title": { "displayName": "Title", "purpose": "Card headings and section titles." },
+      "body": { "displayName": "Body", "purpose": "Standard workstation copy and table text." },
+      "label": { "displayName": "Label", "purpose": "Uppercase form field and table column labels." },
+      "mono": { "displayName": "Mono", "purpose": "Item codes, lots, dates, weeks left, and UNC file paths." }
+    },
+    "shadows": [
+      { "name": "xs", "value": "0 1px 2px rgba(60,50,40,.04)", "purpose": "Active segmented tab pill." },
+      { "name": "sm", "value": "0 1px 3px rgba(60,50,40,.06), 0 1px 2px rgba(60,50,40,.04)", "purpose": "Standard work cards and containers." },
+      { "name": "lg", "value": "0 12px 32px rgba(60,50,40,.14), 0 4px 8px rgba(60,50,40,.06)", "purpose": "Modals and toast notifications." },
+      { "name": "ring", "value": "0 0 0 3px rgba(91,110,82,.26)", "purpose": "Keyboard focus indicator across controls." }
+    ],
+    "motion": [
+      { "name": "control-transition", "value": "150ms ease", "purpose": "Hover, border, and focus transitions on buttons, tabs, and inputs." },
+      { "name": "page-transition", "value": "250ms ease-out", "purpose": "Horizontal view transitions between navigation sections." }
+    ],
+    "breakpoints": [
+      { "name": "content-max", "value": "1200px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast sage primary action button for printing and saving.",
+      "html": "<button class=\"ds-btn-primary\">Print Label</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:6px; background:var(--primary-700, #5B6E52); color:#fff; border:none; border-radius:10px; padding:9px 18px; font:600 14px var(--font, system-ui); cursor:pointer; box-shadow:0 1px 0 rgba(53,84,73,.4); transition:background .15s, transform .1s, box-shadow .15s; } .ds-btn-primary:hover { background:var(--primary-800, #4E5B47); } .ds-btn-primary:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(91,110,82,.26); }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action button with 1px warm border.",
+      "html": "<button class=\"ds-btn-ghost\">Browse…</button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; gap:6px; background:#fff; color:var(--text-muted, #5E5A50); border:1px solid var(--border, #DDD9D0); border-radius:10px; padding:9px 18px; font:600 14px var(--font, system-ui); cursor:pointer; transition:background .15s, color .15s, box-shadow .15s; } .ds-btn-ghost:hover { background:#F2F0EB; color:#2E2B26; } .ds-btn-ghost:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(91,110,82,.26); }"
+    },
+    {
+      "name": "Enquiry Search Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Full-width scanner/keyboard search field with sage focus ring.",
+      "html": "<input class=\"ds-enquiry-input\" placeholder=\"Search drug name, item code, or GTIN…\" />",
+      "css": ".ds-enquiry-input { width:100%; padding:14px 16px; border:1.5px solid var(--border, #DDD9D0); border-radius:12px; background:var(--surface2, #FAF9F6); color:var(--text, #2E2B26); font:500 15px var(--font, system-ui); outline:none; transition:border-color .15s, box-shadow .15s, background .15s; } .ds-enquiry-input:focus { border-color:var(--primary-700, #5B6E52); box-shadow:0 0 0 3px rgba(91,110,82,.26); background:#fff; }"
+    },
+    {
+      "name": "Workstation Location Chip",
+      "kind": "chip",
+      "refersTo": "chip-location",
+      "description": "Topbar indicator showing active batch location.",
+      "html": "<span class=\"ds-chip\"><span class=\"ds-dot\"></span>IP/OP</span>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:var(--primary-50, #F1F5F0); color:var(--primary-800, #4E5B47); border:1px solid var(--primary-200, #CBD8C5); font:600 12px var(--font, system-ui); } .ds-dot { width:6px; height:6px; border-radius:99px; background:var(--success, #2F6448); }"
+    },
+    {
+      "name": "Semantic Notice Banner",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Full-perimeter status banner without one-sided accent bars.",
+      "html": "<div class=\"ds-notice-warn\">Stock Report from 02DEC2026 — refresh for today's stock.</div>",
+      "css": ".ds-notice-warn { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; background:var(--warning-bg, #F6ECD3); border:1px solid var(--warning-bd, #E5D09A); color:var(--warning-text, #7B5410); font:600 13px var(--font, system-ui); }"
+    },
+    {
+      "name": "Rail Navigation Item",
+      "kind": "nav",
+      "refersTo": "button-ghost",
+      "description": "Left-rail destination button with active Sage 50 wash.",
+      "html": "<button class=\"ds-rail-item active\">Short Exp item</button>",
+      "css": ".ds-rail-item { display:flex; align-items:center; gap:11px; padding:9px 10px; border-radius:8px; background:transparent; color:var(--text-muted, #5E5A50); font:500 13px var(--font, system-ui); border:0; cursor:pointer; width:100%; text-align:left; transition:background .15s, color .15s; } .ds-rail-item:hover { background:#F2F0EB; color:#2E2B26; } .ds-rail-item.active { background:var(--primary-50, #F1F5F0); color:var(--primary-800, #4E5B47); font-weight:600; } .ds-rail-item:focus-visible { outline:none; box-shadow:0 0 0 3px rgba(91,110,82,.26); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Dispensary Bench",
+    "overview": "RxStation is an Operate-mode hospital pharmacy workstation where accuracy and speed outrank visual drama. Warm linen surfaces reduce harsh screen glare during full shifts, muted sage marks active focus and primary commitments, and desaturated status tones distinguish short-expiry lots and network sync warnings without visual noise.\n\nEvery surface stays disciplined and scanner-first so staff can look up an item code, read its Main Store expiry risk, and print thermal labels without scanning past decorative chrome.",
+    "keyCharacteristics": [
+      "Warm linen background with crisp white work cards and low-contrast neutral hairlines",
+      "Desaturated Pale Pharmacy Sage reserved for active navigation, focus rings, and primary actions",
+      "Monospace tabular numerals for item codes, lot numbers, dates, and remaining weeks",
+      "Full-perimeter semantic status banners and pills instead of side-border bars"
+    ],
+    "rules": [
+      {
+        "name": "The Earned Accent Rule",
+        "body": "Use Sage Action only for the screen's primary commitment, active navigation, and keyboard focus rings; keep inactive chrome in warm neutrals.",
+        "section": "colors"
+      },
+      {
+        "name": "The Readable Tint Rule",
+        "body": "Never place saturated mid-tones directly as body text on tinted badges or notices; always pair semantic fills with their high-contrast text token.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Data Rule",
+        "body": "All tables, expiry badges, day calculators, and sync progress counters enforce tabular-nums so numbers align vertically across rows.",
+        "section": "typography"
+      },
+      {
+        "name": "The Border-First Rule",
+        "body": "Separate cards, toolbars, and table rows with crisp 1px warm borders before reaching for shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use Lucide stroke icons (Icon.jsx) consistently across buttons, nav rail, and status banners.",
+      "Do keep tabular-nums on every stock table, date readout, and counter.",
+      "Do use full 1px semantic borders and semantic text tokens for all notices and alerts."
+    ],
+    "donts": [
+      "Don't add one-sided 4px accent borders (border-left) to cards or alerts.",
+      "Don't replace Segoe UI / Cascadia Mono UI chrome with decorative display fonts or alter Arial inside physical thermal label previews.",
+      "Don't block the initial render behind network I/O when cached Data File state can open immediately."
+    ]
+  }
+}

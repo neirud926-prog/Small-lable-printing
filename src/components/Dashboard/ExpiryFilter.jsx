@@ -6,8 +6,7 @@ import { fmtDDMMMYYYY, STATUS_STYLE } from './expiryUi'
 const weeksOrNull = text => (text.trim() === '' ? null : Number(text))
 
 const inputStyle = {
-  width: 80, padding: '6px 8px', border: '1px solid var(--border)',
-  borderRadius: 6, fontFamily: 'var(--font-mono)', fontSize: 13,
+  width: 80, padding: '6px 8px', fontFamily: 'var(--font-mono)', fontSize: 13,
 }
 
 export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
@@ -35,14 +34,15 @@ export default function ExpiryFilter({ lots, today, itemCode, onClearItem }) {
           <>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
               From
-              <input type="number" min="0" value={minWeeks} onChange={e => setMinWeeks(e.target.value)} style={inputStyle} />
+              <input className="form-input" type="number" min="0" value={minWeeks} onChange={e => setMinWeeks(e.target.value)} style={inputStyle} />
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
               to under
-              <input type="number" min="0" value={maxWeeks} onChange={e => setMaxWeeks(e.target.value)} style={inputStyle} />
+              <input className="form-input" type="number" min="0" value={maxWeeks} onChange={e => setMaxWeeks(e.target.value)} style={inputStyle} />
               weeks
             </label>
             <input
+              className="form-input"
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search item code or name…"

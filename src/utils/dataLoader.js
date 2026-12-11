@@ -11,18 +11,32 @@ import { readTextFile } from '@tauri-apps/plugin-fs'
 import { invoke }       from '@tauri-apps/api/core'
 import * as XLSX        from 'xlsx'
 import {
-  getDataPaths, saveDrugs, saveItemLocations, saveGtinMap, getDrugs,
+  getDataPaths, getMainStoreLocators, getStockHistory, getStockReport,
+  saveDrugs, saveItemLocations, saveGtinMap, runStorageBatch,
   saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot, saveMainStoreLocators,
 } from './storage'
-import { extractMobileShelf, extractEV54Drugs, mobileShelfSheet } from './excelImporter'
+import { extractEV54Drugs, parseMobileShelfWorkbook } from './excelImporter'
 import { isTauri }      from './tauriStorage'
 import { parseStockReport, stockReportErrorText, summariseItems } from './stockReport'
 import { stockSnapshot } from './expiryList'
 import { MAIN_STORE_FILE_PREFIX, mainStoreFileDate, parseMainStoreLocators } from './mainStoreLocator'
 
-// ── PHQ .txt parser ───────────────────────────────────────────────────────────
-// Hospital system exports tab-separated rows: col[0]=itemCode, col[1]=name,
-// col[14]=unit, col[15]=isSpecial('Y'/'N'). Falls back to 2-col space format.
+export const SOURCE_TIMEOUT_MS = 15_000
+const DATA_SOURCE_KEYS = ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport', 'mainStoreLocator']
+
+function emitDataRefreshed(detail) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent('sml:data-refreshed', { detail }))
+  if (detail?.key === 'mainStoreLocator') {
+    window.dispatchEvent(new CustomEvent('sml:main-store-locators'))
+  }
+}
+
+async function readBinary(path) {
+  const raw = await invoke('read_binary_file', { path })
+  return raw instanceof Uint8Array ? raw : new Uint8Array(raw)
+}
+
 function parsePHQText(text) {
   const drugs = []
   const seen  = new Set()
@@ -35,7 +49,6 @@ function parsePHQText(text) {
     if (line.includes('\t')) {
       cols = line.split('\t')
     } else {
-      // Fixed-width / multi-space: split on 2+ consecutive spaces
       cols = line.trim().split(/\s{2,}/)
     }
 
@@ -54,17 +67,13 @@ function parsePHQText(text) {
   return drugs
 }
 
-// ── Item Location .xls parser ─────────────────────────────────────────────────
-// Reads binary via Tauri fs, passes Uint8Array to SheetJS.
 async function loadLocationXls(path) {
-  const binary  = await invoke('read_binary_file', { path })
-  const arr     = new Uint8Array(binary)
-  const wb      = XLSX.read(arr, { type: 'array' })
-  const ws      = wb.Sheets[wb.SheetNames[0]]
-  const rows    = XLSX.utils.sheet_to_json(ws)
-  const map     = {}
+  const arr  = await readBinary(path)
+  const wb   = XLSX.read(arr, { type: 'array', sheets: 0 })
+  const ws   = wb.Sheets[wb.SheetNames[0]]
+  const rows = XLSX.utils.sheet_to_json(ws)
+  const map  = {}
 
-  // Detect column names from first row keys
   const keys = rows.length > 0 ? Object.keys(rows[0]) : []
   const codeKey = keys.find(k => /item.?code/i.test(k)) || keys[0]
   const binKey  = keys.find(k => /bin|location|loc/i.test(k))  || keys[1]
@@ -89,28 +98,20 @@ async function loadLocationXls(path) {
   return map
 }
 
-// ── Mobile Shelf .xls/.xlsx parser ────────────────────────────────────────────
-// Same binary pipeline as loadLocationXls, but maps to the Mobile Shelf store.
 export async function loadMobileShelfXls(path) {
-  const binary = await invoke('read_binary_file', { path })
-  const arr    = new Uint8Array(binary)
-  const wb     = XLSX.read(arr, { type: 'array' })
-  const sheets = Object.fromEntries(wb.SheetNames.map(n => [n, XLSX.utils.sheet_to_json(wb.Sheets[n])]))
-  const map    = {}
-  for (const { itemCode, bin } of extractMobileShelf(mobileShelfSheet(sheets))) {
+  const arr = await readBinary(path)
+  const map = {}
+  for (const { itemCode, bin } of parseMobileShelfWorkbook(arr)) {
     if (itemCode && bin) map[itemCode] = bin
   }
   return map
 }
 
-// ── EV54 Drugs .xls/.xlsx parser ──────────────────────────────────────────────
-// Returns an array of { itemCode, name, evLocator } suitable for saveEV54Drugs.
 export async function loadEV54DrugsXls(path) {
-  const binary = await invoke('read_binary_file', { path })
-  const arr    = new Uint8Array(binary)
-  const wb     = XLSX.read(arr, { type: 'array' })
-  const ws     = wb.Sheets[wb.SheetNames[0]]
-  const rows   = XLSX.utils.sheet_to_json(ws)
+  const arr  = await readBinary(path)
+  const wb   = XLSX.read(arr, { type: 'array', sheets: 0 })
+  const ws   = wb.Sheets[wb.SheetNames[0]]
+  const rows = XLSX.utils.sheet_to_json(ws)
   return extractEV54Drugs(rows)
 }
 
@@ -121,84 +122,117 @@ async function loadStockReport(path) {
   return { file, parsed: parseStockReport(text) }
 }
 
-// ── GTIN .accdb reader ────────────────────────────────────────────────────────
-// Calls a Rust command that runs PowerShell → OleDB to query the Access db.
 async function loadGtinAccdb(path) {
-  try {
-    const records = await invoke('query_gtin_db', { path })  // returns [{ItemCode, GTIN}]
-    const map = {}
-    for (const r of records) {
-      if (r.GTIN && r.ItemCode) map[r.GTIN.toString().trim()] = r.ItemCode.toString().trim().toUpperCase()
-    }
-    return map
-  } catch (e) {
-    console.warn('GTIN .accdb load failed:', e)
-    return null   // null = skip, don't wipe existing data
+  const records = await invoke('query_gtin_db', { path })
+  const map = {}
+  for (const r of records) {
+    if (r.GTIN && r.ItemCode) map[r.GTIN.toString().trim()] = r.ItemCode.toString().trim().toUpperCase()
   }
+  return map
 }
 
-// ── Single-source refresh ─────────────────────────────────────────────────────
-// Loads one data source, writes it to storage, and returns a status object.
-// Used by both autoLoad() and the per-row/inline refresh buttons.
 export async function refreshSource(key, path) {
   if (!path) return { key, loaded: false, reason: 'no path configured' }
   try {
+    let res
     switch (key) {
       case 'phq': {
         const drugs = parsePHQText(await readTextFile(path))
-        if (drugs.length > 0) { saveDrugs(drugs); return { key, loaded: true, count: drugs.length } }
-        return { key, loaded: false, reason: 'no rows parsed' }
+        res = drugs.length > 0
+          ? (saveDrugs(drugs), { key, loaded: true, count: drugs.length })
+          : { key, loaded: false, reason: 'no rows parsed' }
+        break
       }
       case 'location': {
         const map = await loadLocationXls(path)
-        if (Object.keys(map).length > 0) { saveItemLocations(map); return { key, loaded: true, count: Object.keys(map).length } }
-        return { key, loaded: false, reason: 'no rows parsed' }
+        res = Object.keys(map).length > 0
+          ? (saveItemLocations(map), { key, loaded: true, count: Object.keys(map).length })
+          : { key, loaded: false, reason: 'no rows parsed' }
+        break
       }
       case 'mobileShelf': {
         const map = await loadMobileShelfXls(path)
-        if (Object.keys(map).length > 0) { saveMobileShelf(map); return { key, loaded: true, count: Object.keys(map).length } }
-        return { key, loaded: false, reason: 'no rows parsed' }
+        res = Object.keys(map).length > 0
+          ? (saveMobileShelf(map), { key, loaded: true, count: Object.keys(map).length })
+          : { key, loaded: false, reason: 'no rows parsed' }
+        break
       }
       case 'ev54Drugs': {
         const list = await loadEV54DrugsXls(path)
-        if (list.length > 0) { saveEV54Drugs(list); return { key, loaded: true, count: list.length } }
-        return { key, loaded: false, reason: 'no rows parsed' }
+        res = list.length > 0
+          ? (saveEV54Drugs(list), { key, loaded: true, count: list.length })
+          : { key, loaded: false, reason: 'no rows parsed' }
+        break
       }
       case 'gtin': {
         const map = await loadGtinAccdb(path)
-        if (map === null) return { key, loaded: false, reason: 'Access driver error (see console)' }
         saveGtinMap(map)
-        return { key, loaded: true, count: Object.keys(map).length }
+        res = { key, loaded: true, count: Object.keys(map).length }
+        break
       }
       case 'stockReport': {
         const { file, parsed } = await loadStockReport(path)
-        if (!parsed.ok) return { key, loaded: false, reason: stockReportErrorText(parsed.errors) }
+        if (!parsed.ok) {
+          res = { key, loaded: false, reason: stockReportErrorText(parsed.errors) }
+          break
+        }
         const { reportDate, reportDateText, lots } = parsed
-        saveStockReport({ reportDate, reportDateText, file, refreshedAt: new Date().toISOString(), lots })
-        saveStockSnapshot(stockSnapshot(summariseItems(lots, reportDate), reportDate))
-        return { key, loaded: true, count: lots.length, reportDate, file }
+        const cur = getStockReport()
+        const reportChanged =
+          cur.reportDate !== reportDate ||
+          cur.reportDateText !== reportDateText ||
+          cur.file !== file ||
+          JSON.stringify(cur.lots) !== JSON.stringify(lots)
+        if (reportChanged) {
+          saveStockReport({ reportDate, reportDateText, file, refreshedAt: new Date().toISOString(), lots })
+        }
+        if (reportChanged || !getStockHistory().some(s => s.reportDate === reportDate)) {
+          saveStockSnapshot(stockSnapshot(summariseItems(lots, reportDate), reportDate))
+        }
+        res = { key, loaded: true, count: lots.length, reportDate, file }
+        break
       }
       case 'mainStoreLocator': {
         const [file, text] = await invoke('read_stock_report', { path, prefix: MAIN_STORE_FILE_PREFIX })
         const parsed = parseMainStoreLocators(text)
-        if (!parsed.ok) return { key, loaded: false, reason: parsed.reason }
-        saveMainStoreLocators({ file, fileDate: mainStoreFileDate(file), refreshedAt: new Date().toISOString(), locators: parsed.locators })
-        return { key, loaded: true, count: Object.keys(parsed.locators).length, file }
+        if (!parsed.ok) {
+          res = { key, loaded: false, reason: parsed.reason }
+          break
+        }
+        const fileDate = mainStoreFileDate(file)
+        const cur = getMainStoreLocators()
+        const changed =
+          cur.file !== file ||
+          cur.fileDate !== fileDate ||
+          JSON.stringify(cur.locators) !== JSON.stringify(parsed.locators)
+        if (changed) {
+          saveMainStoreLocators({ file, fileDate, refreshedAt: new Date().toISOString(), locators: parsed.locators })
+        }
+        res = { key, loaded: true, count: Object.keys(parsed.locators).length, file }
+        break
       }
       default:
-        return { key, loaded: false, reason: `unknown source '${key}'` }
+        res = { key, loaded: false, reason: `unknown source '${key}'` }
     }
+    if (res.loaded) emitDataRefreshed(res)
+    return res
   } catch (e) {
     return { key, loaded: false, reason: e.message || String(e) }
   }
 }
 
-// ── Main entry point ──────────────────────────────────────────────────────────
-/**
- * Called on startup after Tauri storage init.
- * Returns { phqLoaded, locationLoaded, gtinLoaded, errors[] }
- */
-export async function autoLoad() {
+function withTimeout(promise, ms, key) {
+  if (!Number.isFinite(ms) || ms <= 0) return promise
+  let timer
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => {
+      resolve({ key, loaded: false, reason: `timed out after ${Math.round(ms / 1000)}s` })
+    }, ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+export async function autoLoad({ onProgress, timeoutMs = SOURCE_TIMEOUT_MS } = {}) {
   if (!isTauri()) return { skipped: true }
 
   const paths  = getDataPaths()
@@ -215,11 +249,24 @@ export async function autoLoad() {
   const labelFor = { phq: 'PHQ', location: 'Location', mobileShelf: 'Mobile Shelf',
                      ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockReport: 'Stock Report', mainStoreLocator: 'Main Store locator' }
 
-  for (const key of ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport', 'mainStoreLocator']) {
-    const r = await refreshSource(key, paths[key])
-    if (r.loaded) result[keyToFlag[key]] = true
-    else if (r.reason && r.reason !== 'no path configured') errors.push(`${labelFor[key]}: ${r.reason}`)
-  }
+  const configured = DATA_SOURCE_KEYS.filter(key => Boolean(paths[key]))
+  const total = configured.length
+  let done = 0
+
+  await runStorageBatch(async () => {
+    await Promise.all(
+      configured.map(async (key) => {
+        const r = await withTimeout(refreshSource(key, paths[key]), timeoutMs, key)
+        done++
+        if (r.loaded) {
+          result[keyToFlag[key]] = true
+        } else if (r.reason && r.reason !== 'no path configured') {
+          errors.push(`${labelFor[key]}: ${r.reason}`)
+        }
+        onProgress?.({ key, label: labelFor[key], ...r, done, total })
+      }),
+    )
+  })
 
   return result
 }

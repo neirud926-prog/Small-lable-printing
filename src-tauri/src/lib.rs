@@ -882,21 +882,46 @@ async fn print_label_webview(
 
 /// Read any file as raw bytes — used by JS to pass binary (e.g. .xls) to SheetJS.
 #[command]
-fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
-    std::fs::read(&path).map_err(|e| e.to_string())
+async fn read_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        std::fs::read(&path).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Read the Stock Report at `path`. When `path` is a folder, read the most recently
 /// modified file in it whose name starts with `prefix`.
 /// Returns the file actually read and its text.
 #[command]
-fn read_stock_report(path: String, prefix: String) -> Result<(String, String), String> {
-    let file = resolve_report_file(std::path::Path::new(&path), &prefix)?;
-    let text = std::fs::read(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    Ok((
-        file.display().to_string(),
-        String::from_utf8_lossy(&text).into_owned(),
-    ))
+async fn read_stock_report(path: String, prefix: String) -> Result<(String, String), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = resolve_report_file(std::path::Path::new(&path), &prefix)?;
+        let text = std::fs::read(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
+        Ok((
+            file.display().to_string(),
+            String::from_utf8_lossy(&text).into_owned(),
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn yyyymmdd_after_prefix(file_name_lower: &str, prefix_lower: &str) -> Option<u32> {
+    let rest = file_name_lower.strip_prefix(prefix_lower)?;
+    let digits = rest.get(..8)?;
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let ymd: u32 = digits.parse().ok()?;
+    let month = (ymd / 100) % 100;
+    let day = ymd % 100;
+    if (1..=12).contains(&month) && (1..=31).contains(&day) {
+        Some(ymd)
+    } else {
+        None
+    }
 }
 
 fn resolve_report_file(path: &std::path::Path, prefix: &str) -> Result<std::path::PathBuf, String> {
@@ -904,15 +929,121 @@ fn resolve_report_file(path: &std::path::Path, prefix: &str) -> Result<std::path
         return Ok(path.to_path_buf());
     }
     let wanted = prefix.to_lowercase();
-    std::fs::read_dir(path)
+    let entries: Vec<(String, std::fs::DirEntry)> = std::fs::read_dir(path)
         .map_err(|e| format!("{}: {}", path.display(), e))?
         .filter_map(Result::ok)
-        .filter(|entry| entry.path().is_file())
-        .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().starts_with(&wanted))
-        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.starts_with(&wanted) {
+                Some((name, entry))
+            } else {
+                None
+            }
+        })
+        .filter(|(_, entry)| entry.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .collect();
+
+    if entries.is_empty() {
+        return Err(format!(
+            "no file starting with \"{}\" in {}",
+            prefix,
+            path.display()
+        ));
+    }
+
+    let dated: Option<Vec<(u32, String, std::path::PathBuf)>> = entries
+        .iter()
+        .map(|(name, entry)| {
+            yyyymmdd_after_prefix(name, &wanted).map(|ymd| (ymd, name.clone(), entry.path()))
+        })
+        .collect();
+
+    if let Some(mut items) = dated {
+        items.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        if let Some((_, _, file)) = items.pop() {
+            return Ok(file);
+        }
+    }
+
+    entries
+        .into_iter()
+        .filter_map(|(_, entry)| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
         .max_by_key(|(modified, _)| *modified)
         .map(|(_, file)| file)
         .ok_or_else(|| format!("no file starting with \"{}\" in {}", prefix, path.display()))
+}
+
+fn run_ps_with_timeout(
+    script: &str,
+    timeout: std::time::Duration,
+) -> Result<std::process::Output, String> {
+    use std::io::Read;
+    use std::process::Stdio;
+
+    let mut child = powershell()
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            script,
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to launch PowerShell: {}", e))?;
+
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+    let stdout_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut r) = stdout_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let stderr_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut r) = stderr_pipe {
+            let _ = r.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let deadline = std::time::Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stdout_handle.join();
+                    let _ = stderr_handle.join();
+                    return Err(format!(
+                        "GTIN database query timed out after {}s",
+                        timeout.as_secs()
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = stdout_handle.join();
+                let _ = stderr_handle.join();
+                return Err(format!("Failed while waiting for PowerShell: {}", e));
+            }
+        }
+    };
+
+    let stdout = stdout_handle.join().unwrap_or_default();
+    let stderr = stderr_handle.join().unwrap_or_default();
+    Ok(std::process::Output {
+        status,
+        stdout,
+        stderr,
+    })
 }
 
 /// Return the Windows COMPUTERNAME environment variable (empty string if unset).
@@ -925,7 +1056,7 @@ fn get_computer_name() -> String {
 
 /// Query the GTIN table from a Microsoft Access .accdb file via PowerShell + OleDB.
 #[command]
-fn query_gtin_db(path: String) -> Result<Vec<serde_json::Value>, String> {
+async fn query_gtin_db(path: String) -> Result<Vec<serde_json::Value>, String> {
     let safe_path = path.replace('\'', "''");
 
     let ps_script = format!(
@@ -937,18 +1068,19 @@ try {{
     $conn.ConnectionString = "Provider=Microsoft.ACE.OLEDB.12.0;Data Source='{path}';"
     $conn.Open()
     $cmd = $conn.CreateCommand()
+    $cmd.CommandTimeout = 10
     $cmd.CommandText = "SELECT [Item Code], GTIN FROM GTIN"
     $reader = $cmd.ExecuteReader()
-    $rows = @()
+    $rows = [System.Collections.Generic.List[object]]::new()
     while ($reader.Read()) {{
-        $rows += [pscustomobject]@{{
+        $rows.Add([pscustomobject]@{{
             ItemCode = $reader["Item Code"].ToString().Trim()
             GTIN     = $reader["GTIN"].ToString().Trim()
-        }}
+        }})
     }}
     $reader.Close()
     $conn.Close()
-    $rows | ConvertTo-Json -Compress
+    if ($rows.Count -eq 0) {{ '[]' }} else {{ ConvertTo-Json -InputObject $rows.ToArray() -Compress }}
 }} catch {{
     Write-Error $_.Exception.Message
     exit 1
@@ -957,17 +1089,11 @@ try {{
         path = safe_path
     );
 
-    let output = powershell()
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &ps_script,
-        ])
-        .output()
-        .map_err(|e| format!("Failed to launch PowerShell: {}", e))?;
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        run_ps_with_timeout(&ps_script, std::time::Duration::from_secs(14))
+    })
+    .await
+    .map_err(|e| format!("Failed to join GTIN query task: {}", e))??;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1020,4 +1146,64 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    fn make_temp_dir(label: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("rxstation_{label}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn selects_newest_dated_main_store_file_ignoring_other_files() {
+        let dir = make_temp_dir("dated");
+        fs::write(dir.join("unrelated_20991231.txt"), "x").unwrap();
+        fs::write(dir.join("stock_nlt_20261205.txt"), "old").unwrap();
+        fs::write(dir.join("stock_nlt_20261208.txt"), "new").unwrap();
+        fs::write(dir.join("stock_nlt_20261207.txt"), "mid").unwrap();
+
+        let picked = resolve_report_file(&dir, "stock_nlt_").unwrap();
+        assert_eq!(picked.file_name().unwrap(), "stock_nlt_20261208.txt");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falls_back_to_modified_time_for_non_yyyymmdd_prefixes() {
+        let dir = make_temp_dir("mtime");
+        let first = dir.join("HA__INV_Stock_onhand_with_lot__011226.ps");
+        let second = dir.join("HA__INV_Stock_onhand_with_lot__021226.ps");
+        fs::write(&first, "a").unwrap();
+        std::thread::sleep(Duration::from_millis(25));
+        fs::write(&second, "b").unwrap();
+
+        let picked = resolve_report_file(&dir, "HA__INV_Stock_onhand_with_lot").unwrap();
+        assert_eq!(
+            picked.file_name().unwrap(),
+            "HA__INV_Stock_onhand_with_lot__021226.ps"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn errors_when_no_matching_file_exists() {
+        let dir = make_temp_dir("empty");
+        fs::write(dir.join("other.txt"), "a").unwrap();
+
+        let err = resolve_report_file(&dir, "stock_nlt_").unwrap_err();
+        assert!(err.contains("stock_nlt_"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

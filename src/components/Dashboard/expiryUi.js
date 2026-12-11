@@ -19,6 +19,6 @@ export function addDaysISO(days) {
 }
 
 export const STATUS_STYLE = {
-  short: { color: 'var(--danger, #b91c1c)', background: 'rgba(220, 38, 38, 0.08)' },
-  near:  { color: '#c2410c',                background: 'rgba(234, 88, 12, 0.10)' },
+  short: { color: 'var(--danger-text, #93372E)',  background: 'rgba(168, 68, 58, 0.09)' },
+  near:  { color: 'var(--warning-text, #7B5410)', background: 'rgba(184, 134, 46, 0.12)' },
 }

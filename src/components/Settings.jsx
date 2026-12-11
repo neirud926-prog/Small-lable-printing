@@ -687,8 +687,8 @@ export default function Settings({ navigate }) {
           {(() => {
             const tauriOk = isTauriConnected()
             const fileOk  = isFileConnected()
-            const color   = tauriOk ? 'var(--primary)' : fileOk ? 'var(--success)' : 'var(--warning)'
-            const icon    = tauriOk ? '💾' : fileOk ? '🗂️' : '💻'
+            const statusClass = tauriOk ? 'notice-info' : fileOk ? 'notice-success' : 'notice-warning'
+            const iconName    = tauriOk ? 'hard-drive' : fileOk ? 'folder-open' : 'alert-triangle'
             const title   = tauriOk ? 'Auto-save Active' : fileOk ? 'Shared File Connected' : 'Local Storage Only'
             const detail  = tauriOk
               ? `Every change is written to ${getTauriPath()}`
@@ -702,26 +702,26 @@ export default function Settings({ navigate }) {
             }
 
             return (
-              <div className="card" style={{ borderLeft: `4px solid ${color}`, padding: '12px 14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
-                  <span style={{ fontSize: 20 }}>{icon}</span>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700 }}>{title}</div>
-                    <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>{detail}</div>
-                  </div>
-                  {fileOk && !tauriOk && (
-                    <button className="btn btn-ghost btn-sm" onClick={handleDisconnect}>Change</button>
-                  )}
+              <div className={`notice ${statusClass}`} style={{ padding: '12px 16px' }}>
+                <Icon name={iconName} size={20} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 700 }}>{title}</div>
+                  <div style={{ fontSize: 12, marginTop: 2, opacity: 0.9 }}>{detail}</div>
                 </div>
+                {fileOk && !tauriOk && (
+                  <button className="btn btn-ghost btn-sm" onClick={handleDisconnect}>Change</button>
+                )}
               </div>
             )
           })()}
 
           {/* Data Sources */}
           <div className="card">
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>📂 Data Sources</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="folder-open" size={16} /> Data Sources
+            </div>
             <div style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 14 }}>
-              Paths are read on every app startup and when you click Refresh Now.
+              Paths are read in the background on app startup and when you click Refresh Now.
             </div>
             {[
               { key: 'phq',         label: 'PHQ Drug List',   hint: '.txt',       filters: [{ name: 'Text',   extensions: ['txt'] }] },
@@ -754,6 +754,7 @@ export default function Settings({ navigate }) {
                     <button
                       className="btn btn-ghost btn-sm"
                       title={`Refresh ${label}`}
+                      aria-label={`Refresh ${label}`}
                       disabled={refreshingKey === key}
                       onClick={() => handleSingleRefresh(key, label)}
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px 10px' }}
@@ -766,7 +767,7 @@ export default function Settings({ navigate }) {
                 {rowMsg[key] && (
                   <div style={{
                     fontSize: 11, marginTop: 4, fontFamily: 'var(--font-mono)',
-                    color: rowMsg[key].startsWith('✓') ? 'var(--success)' : 'var(--danger)',
+                    color: rowMsg[key].startsWith('✓') ? 'var(--success)' : 'var(--danger-text)',
                   }}>
                     {rowMsg[key]}
                   </div>
@@ -774,9 +775,11 @@ export default function Settings({ navigate }) {
               </div>
             ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 }}>
-              <button className="btn btn-primary btn-sm" onClick={handleRefreshNow}>🔄 Refresh Now</button>
+              <button className="btn btn-primary btn-sm" onClick={handleRefreshNow}>
+                <Icon name="refresh-cw" size={13} /> Refresh Now
+              </button>
               {refreshMsg && (
-                <span style={{ fontSize: 12, color: refreshMsg.startsWith('✓') ? 'var(--success)' : refreshMsg.startsWith('✗') ? 'var(--danger)' : 'var(--text-muted)' }}>
+                <span style={{ fontSize: 12, color: refreshMsg.startsWith('✓') ? 'var(--success)' : refreshMsg.startsWith('✗') ? 'var(--danger-text)' : 'var(--text-muted)' }}>
                   {refreshMsg}
                 </span>
               )}
@@ -785,7 +788,9 @@ export default function Settings({ navigate }) {
 
           {/* General Settings */}
           <div className="card">
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16 }}>⚙️ General</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="settings-2" size={16} /> General
+            </div>
 
             <div className="form-group">
               <label className="form-label">Location</label>
@@ -823,7 +828,7 @@ export default function Settings({ navigate }) {
               <label className="form-label">PHQ Database Path</label>
               <input className="form-input" value={settings.phqDatabasePath || ''}
                 onChange={e => set('phqDatabasePath', e.target.value)}
-                placeholder="e.g. \\\\server\\path\\to\\database.mdb" />
+                placeholder="e.g. \\server\path\to\database.mdb" />
             </div>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer' }}>
@@ -840,17 +845,18 @@ export default function Settings({ navigate }) {
               cursor: isTauri() ? 'pointer' : 'not-allowed',
               marginTop: 12, padding: '10px 12px', borderRadius: 8,
               border: '1px solid var(--border)',
-              background: settings.silentPrint && isTauri() ? 'var(--primary-light, #eff6ff)' : 'var(--bg)',
+              background: settings.silentPrint && isTauri() ? 'var(--primary-50)' : 'var(--bg)',
               opacity: isTauri() ? 1 : 0.55,
             }}>
               <input type="checkbox" checked={!!settings.silentPrint}
                 onChange={e => set('silentPrint', e.target.checked)}
                 disabled={!isTauri()} style={{ marginTop: 2 }} />
               <div>
-                <div style={{ fontWeight: 600 }}>
-                  🖨️ Silent print
+                <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Icon name="printer" size={14} />
+                  <span>Silent print</span>
                   {!isTauri() && (
-                    <span style={{ fontSize: 11, color: 'var(--warning)', marginLeft: 8, fontWeight: 500 }}>Desktop app only</span>
+                    <span style={{ fontSize: 11, color: 'var(--warning-text)', marginLeft: 4, fontWeight: 500 }}>Desktop app only</span>
                   )}
                 </div>
                 <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>Prints straight to the printer above with no dialog.</div>
@@ -879,7 +885,9 @@ export default function Settings({ navigate }) {
 
           {/* Barcode Decoder */}
           <div className="card">
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>📷 Barcode Decoder Method</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="scan-line" size={16} /> Barcode Decoder Method
+            </div>
             <div style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 12 }}>
               Controls how GTIN barcodes from drug boxes are parsed. Switch to Legacy if GS1 mode gives incorrect results for your scanner.
             </div>
@@ -892,7 +900,7 @@ export default function Settings({ navigate }) {
                   display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13,
                   cursor: 'pointer', flex: 1, minWidth: 200,
                   padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border)',
-                  background: settings.barcodeMethod === opt.value ? 'var(--primary-light, #eff6ff)' : 'var(--bg)',
+                  background: settings.barcodeMethod === opt.value ? 'var(--primary-50)' : 'var(--bg)',
                 }}>
                   <input type="radio" name="barcodeMethod" value={opt.value}
                     checked={settings.barcodeMethod === opt.value}
@@ -909,7 +917,9 @@ export default function Settings({ navigate }) {
 
           {/* Change PIN */}
           <div className="card">
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16 }}>🔒 Change Maintenance PIN</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="lock" size={16} /> Change Maintenance PIN
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
               <div className="form-group">
                 <label className="form-label">Current PIN</label>
@@ -931,7 +941,7 @@ export default function Settings({ navigate }) {
             <AnimatePresence>
               {pinMsg && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  style={{ fontSize: 13, marginTop: 10, color: pinMsg.startsWith('✓') ? 'var(--success)' : 'var(--danger)' }}>
+                  style={{ fontSize: 13, marginTop: 10, color: pinMsg.startsWith('✓') ? 'var(--success)' : 'var(--danger-text)' }}>
                   {pinMsg}
                 </motion.div>
               )}
@@ -943,17 +953,23 @@ export default function Settings({ navigate }) {
 
           {/* Data Backup */}
           <div className="card">
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16 }}>💾 Data Backup & Restore</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="save" size={16} /> Data Backup &amp; Restore
+            </div>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
               Export all app data (drugs, rules, records, settings) as a JSON file. Import to restore on another PC.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" onClick={handleExport}>⬇ Export Backup</button>
+              <button className="btn btn-primary" onClick={handleExport}>
+                <Icon name="download" size={15} /> Export Backup
+              </button>
               {isTauri() ? (
-                <button className="btn btn-ghost" onClick={() => handleImport(null)}>⬆ Import Backup</button>
+                <button className="btn btn-ghost" onClick={() => handleImport(null)}>
+                  <Icon name="folder-open" size={15} /> Import Backup
+                </button>
               ) : (
                 <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
-                  ⬆ Import Backup
+                  <Icon name="folder-open" size={15} /> Import Backup
                   <input type="file" accept=".json" style={{ display: 'none' }} onChange={handleImport} />
                 </label>
               )}
@@ -961,7 +977,7 @@ export default function Settings({ navigate }) {
             <AnimatePresence>
               {importMsg && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  style={{ fontSize: 13, marginTop: 10, color: importMsg.startsWith('✓') ? 'var(--success)' : 'var(--danger)' }}>
+                  style={{ fontSize: 13, marginTop: 10, color: importMsg.startsWith('✓') ? 'var(--success)' : 'var(--danger-text)' }}>
                   {importMsg}
                 </motion.div>
               )}
@@ -973,10 +989,6 @@ export default function Settings({ navigate }) {
   )
 }
 
-// ── Shared data file location ───────────────────────────────────────────────
-// Lets the user point this PC at a shared UNC path so multiple PCs read/write
-// the same JSON file. Reload after save so tauriStorage.init() picks the
-// new path and reloads the cache from there.
 function SharedDataPathCard({ onSaved }) {
   const [pathInput, setPathInput] = useState(getDataPath())
   const activePath = getTauriPath() || DEFAULT_DATA_PATH
@@ -1013,10 +1025,12 @@ function SharedDataPathCard({ onSaved }) {
 
   return (
     <div className="card">
-      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>🌐 Shared Data File Location</div>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Icon name="globe" size={16} /> Shared Data File Location
+      </div>
       <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
         To sync data across PCs, point every PC at the same file on a shared drive
-        (e.g. <code>\\SERVER\pharmacy\small-label-data.json</code>).
+        (e.g. <code>\\nltpha-nas01\PharmShare\Programme Data\AppData\small-label-data.json</code>).
         Each PC stores the path locally; the data file itself is shared.
       </p>
       <div style={{ fontSize: 12, marginBottom: 6 }}>
@@ -1027,11 +1041,13 @@ function SharedDataPathCard({ onSaved }) {
         <input
           className="form-input"
           style={{ flex: '1 1 320px', fontFamily: 'monospace', fontSize: 12 }}
-          placeholder="\\SERVER\share\small-label-data.json"
+          placeholder="\\nltpha-nas01\PharmShare\Programme Data\AppData\small-label-data.json"
           value={pathInput}
           onChange={e => setPathInput(e.target.value)}
         />
-        <button className="btn btn-ghost" onClick={browse}>📁 Browse…</button>
+        <button className="btn btn-ghost" onClick={browse}>
+          <Icon name="folder-open" size={15} /> Browse…
+        </button>
         <button className="btn btn-primary" onClick={apply}>Apply &amp; Reload</button>
         {isCustom && <button className="btn btn-ghost" onClick={reset}>Reset to default</button>}
       </div>

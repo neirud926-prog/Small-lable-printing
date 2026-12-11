@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
+import Icon from './Icon'
 import { pickExisting, createNew } from '../utils/fileStorage'
 
 export default function FileConnect({ onConnected }) {
@@ -42,7 +43,7 @@ export default function FileConnect({ onConnected }) {
 
         <div className="card" style={{ marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <span style={{ fontSize: 18 }}>📂</span>
+            <Icon name="folder-open" size={18} style={{ color: 'var(--primary-700)' }} />
             <div style={{ fontWeight: 700, fontSize: 15 }}>Open Shared Data File</div>
           </div>
           <div style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 12, lineHeight: 1.5 }}>
@@ -55,7 +56,7 @@ export default function FileConnect({ onConnected }) {
               disabled={status === 'loading'}
               onClick={() => handleFile('open')}
             >
-              📂 Open Existing File
+              <Icon name="folder-open" size={15} /> Open Existing File
             </button>
             <button
               className="btn btn-ghost"
@@ -63,7 +64,7 @@ export default function FileConnect({ onConnected }) {
               disabled={status === 'loading'}
               onClick={() => handleFile('create')}
             >
-              ✨ Create New File
+              <Icon name="plus" size={15} /> Create New File
             </button>
           </div>
         </div>
@@ -71,13 +72,11 @@ export default function FileConnect({ onConnected }) {
         {error && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-            style={{
-              marginTop: 12, padding: '10px 14px', borderRadius: 6,
-              background: 'rgba(244,67,54,0.1)', color: 'var(--danger)',
-              borderLeft: '4px solid var(--danger)', fontSize: 13,
-            }}
+            className="notice notice-danger"
+            style={{ marginTop: 12 }}
           >
-            {error}
+            <Icon name="alert-triangle" size={15} />
+            <span>{error}</span>
           </motion.div>
         )}
 

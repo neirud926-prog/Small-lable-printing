@@ -33,8 +33,8 @@ export default function UnlockDialog({ open, onClose, onUnlock }) {
         onSubmit={submit}
         onClick={e => e.stopPropagation()}
         style={{
-          background: 'var(--card)', padding: 24, borderRadius: 14,
-          minWidth: 320, maxWidth: 400, boxShadow: '0 12px 36px rgba(0,0,0,0.25)',
+          background: 'var(--surface)', padding: 24, borderRadius: 14,
+          minWidth: 320, maxWidth: 400, boxShadow: 'var(--shadow-lg)',
           border: '1px solid var(--border)',
         }}
       >
