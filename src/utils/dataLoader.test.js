@@ -143,16 +143,150 @@ describe('dataLoader autoLoad', () => {
       throw new Error(`unexpected ${cmd}`)
     }
 
-    const { autoLoad } = await import('./dataLoader')
+    const { autoLoad, getSharedMainStorePath } = await import('./dataLoader')
+    const sharedLocatorPath = getSharedMainStorePath()
     const first = await autoLoad({ timeoutMs: 200 })
     expect(first.errors).toEqual([])
     expect(first.stockReportLoaded).toBe(true)
     expect(first.mainStoreLocatorLoaded).toBe(true)
-    expect(mockState.writes).toHaveLength(1)
+    expect(mockState.writes.filter(w => w.path === ts.DEFAULT_DATA_PATH)).toHaveLength(1)
+    expect(mockState.writes.filter(w => w.path === sharedLocatorPath)).toHaveLength(1)
+    expect(JSON.parse(mockState.files.get(sharedLocatorPath)).locators).toEqual({ PARA01: 'L1A.01' })
 
     mockState.writes.length = 0
     const second = await autoLoad({ timeoutMs: 200 })
     expect(second.errors).toEqual([])
     expect(mockState.writes).toHaveLength(0)
+  })
+
+  it('falls back cleanly to shared main-store-locator.json without sync errors when pmhpha drive is unreachable or stalls', async () => {
+    const ts = await import('./tauriStorage')
+    const { autoLoad, getSharedMainStorePath } = await import('./dataLoader')
+    const { getMainStoreLocators } = await import('./storage')
+
+    mockState.files.set(ts.DEFAULT_DATA_PATH, JSON.stringify({
+      sml_dataPaths: {
+        phq: '',
+        location: '',
+        mobileShelf: 'ms.xlsm',
+        ev54Drugs: '',
+        gtin: '',
+        stockReport: '',
+        mainStoreLocator: '\\\\pmhpha-nas01\\pmhpharmacy\\PMS share\\PHS Monthly Download\\NLT',
+      },
+    }))
+    await ts.init()
+
+    const msWb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(msWb, XLSX.utils.json_to_sheet([{ 'Item Code': 'PARA01', Location: 'M1-A' }]), 'Summary')
+    const msBytes = new Uint8Array(XLSX.write(msWb, { type: 'array', bookType: 'xlsx' })).buffer
+
+    const sharedLocatorPath = getSharedMainStorePath()
+    mockState.files.set(sharedLocatorPath, JSON.stringify({
+      file: '\\\\pmhpha-nas01\\pmhpharmacy\\PMS share\\PHS Monthly Download\\NLT\\stock_nlt_20261211.txt',
+      fileDate: '2026-12-11',
+      refreshedAt: '2026-12-11T02:00:00.000Z',
+      locators: { PARA01: 'L2DM.D6A.10' },
+    }))
+
+    mockState.invokeImpl = async (cmd) => {
+      if (cmd === 'read_binary_file') return msBytes
+      if (cmd === 'read_stock_report') throw new Error('Access is denied (os error 5)')
+      throw new Error(`unexpected ${cmd}`)
+    }
+
+    const res = await autoLoad({ timeoutMs: 200 })
+    expect(res.mainStoreLocatorLoaded).toBe(true)
+    expect(res.errors).toEqual([])
+    expect(getMainStoreLocators().locators).toEqual({ PARA01: 'L2DM.D6A.10' })
+    expect(getMainStoreLocators().fileDate).toBe('2026-12-11')
+
+    mockState.invokeImpl = async (cmd) => {
+      if (cmd === 'read_binary_file') return msBytes
+      if (cmd === 'read_stock_report') return new Promise(() => {})
+      throw new Error(`unexpected ${cmd}`)
+    }
+
+    const stalled = await autoLoad({ timeoutMs: 60 })
+    expect(stalled.mainStoreLocatorLoaded).toBe(true)
+    expect(stalled.errors).toEqual([])
+  })
+
+  it('skips querying pmhpha drive when shared main-store-locator.json already has today’s date', async () => {
+    const ts = await import('./tauriStorage')
+    const { autoLoad, getSharedMainStorePath } = await import('./dataLoader')
+    const { localTodayISO } = await import('./mainStoreLocator')
+    const { getMainStoreLocators } = await import('./storage')
+
+    mockState.files.set(ts.DEFAULT_DATA_PATH, JSON.stringify({
+      sml_dataPaths: {
+        phq: '',
+        location: '',
+        mobileShelf: 'ms.xlsm',
+        ev54Drugs: '',
+        gtin: '',
+        stockReport: '',
+        mainStoreLocator: '\\\\pmhpha-nas01\\pmhpharmacy\\PMS share\\PHS Monthly Download\\NLT',
+      },
+    }))
+    await ts.init()
+
+    const msWb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(msWb, XLSX.utils.json_to_sheet([{ 'Item Code': 'PARA01', Location: 'M1-A' }]), 'Summary')
+    const msBytes = new Uint8Array(XLSX.write(msWb, { type: 'array', bookType: 'xlsx' })).buffer
+
+    const today = localTodayISO()
+    mockState.files.set(getSharedMainStorePath(), JSON.stringify({
+      file: `stock_nlt_${today.replace(/-/g, '')}.txt`,
+      fileDate: today,
+      refreshedAt: new Date().toISOString(),
+      locators: { AUGM06: 'L1A.02' },
+    }))
+
+    let driveCalls = 0
+    mockState.invokeImpl = async (cmd) => {
+      if (cmd === 'read_binary_file') return msBytes
+      if (cmd === 'read_stock_report') {
+        driveCalls++
+        throw new Error('drive should not be touched when today’s shared JSON is present')
+      }
+      throw new Error(`unexpected ${cmd}`)
+    }
+
+    const res = await autoLoad({ timeoutMs: 200 })
+    expect(driveCalls).toBe(0)
+    expect(res.mainStoreLocatorLoaded).toBe(true)
+    expect(res.errors).toEqual([])
+    expect(getMainStoreLocators().locators).toEqual({ AUGM06: 'L1A.02' })
+  })
+
+  it('bootstraps main-store-locator.json from cached Data File locators and refuses to regress to an older drive file', async () => {
+    const ts = await import('./tauriStorage')
+    const { refreshSource, getSharedMainStorePath } = await import('./dataLoader')
+    const { getMainStoreLocators } = await import('./storage')
+
+    mockState.files.set(ts.DEFAULT_DATA_PATH, JSON.stringify({
+      sml_mainStoreLocators: {
+        file: 'stock_nlt_20261217.txt',
+        fileDate: '2026-12-17',
+        refreshedAt: '2026-12-17T01:35:00.000Z',
+        locators: { PARA01: 'L2DM.D6A.10' },
+      },
+    }))
+    await ts.init()
+
+    const sharedLocatorPath = getSharedMainStorePath()
+    mockState.invokeImpl = async (cmd) => {
+      if (cmd === 'read_stock_report') {
+        return ['nlt\\stock_nlt_20261211.txt', 'KWC\tNL0\tPARA01\tPARACETAMOL\tTAB\tMAIN.OLD.01\t100']
+      }
+      throw new Error(`unexpected ${cmd}`)
+    }
+
+    const r = await refreshSource('mainStoreLocator', 'nlt', { forceRemote: true })
+    expect(r.loaded).toBe(true)
+    expect(getMainStoreLocators().fileDate).toBe('2026-12-17')
+    expect(getMainStoreLocators().locators).toEqual({ PARA01: 'L2DM.D6A.10' })
+    expect(JSON.parse(mockState.files.get(sharedLocatorPath)).fileDate).toBe('2026-12-17')
   })
 })

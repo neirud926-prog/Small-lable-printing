@@ -7,7 +7,7 @@
  *   3. GTIN .accdb  — barcode map (GTIN → itemCode) via PowerShell bridge
  */
 
-import { readTextFile } from '@tauri-apps/plugin-fs'
+import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { invoke }       from '@tauri-apps/api/core'
 import * as XLSX        from 'xlsx'
 import {
@@ -16,13 +16,26 @@ import {
   saveMobileShelf, saveEV54Drugs, saveStockReport, saveStockSnapshot, saveMainStoreLocators,
 } from './storage'
 import { extractEV54Drugs, parseMobileShelfWorkbook } from './excelImporter'
-import { isTauri }      from './tauriStorage'
+import { isTauri, getSiblingPath } from './tauriStorage'
 import { parseStockReport, stockReportErrorText, summariseItems } from './stockReport'
 import { stockSnapshot } from './expiryList'
-import { MAIN_STORE_FILE_PREFIX, mainStoreFileDate, parseMainStoreLocators } from './mainStoreLocator'
+import {
+  MAIN_STORE_FILE_PREFIX,
+  hasMainStoreLocators,
+  localTodayISO,
+  mainStoreFileDate,
+  parseMainStoreLocatorJson,
+  parseMainStoreLocators,
+  shouldAdoptMainStoreRecord,
+} from './mainStoreLocator'
 
 export const SOURCE_TIMEOUT_MS = 15_000
+export const SHARED_MAIN_STORE_FILENAME = 'main-store-locator.json'
 const DATA_SOURCE_KEYS = ['phq', 'location', 'mobileShelf', 'ev54Drugs', 'gtin', 'stockReport', 'mainStoreLocator']
+
+export function getSharedMainStorePath() {
+  return getSiblingPath(SHARED_MAIN_STORE_FILENAME)
+}
 
 function emitDataRefreshed(detail) {
   if (typeof window === 'undefined') return
@@ -131,7 +144,147 @@ async function loadGtinAccdb(path) {
   return map
 }
 
-export async function refreshSource(key, path) {
+async function readSharedMainStoreJson(sharedPath) {
+  if (!isTauri() || !sharedPath) return null
+  try {
+    const text = await readTextFile(sharedPath)
+    const parsed = parseMainStoreLocatorJson(text)
+    return parsed.ok ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+async function writeSharedMainStoreJson(sharedPath, record) {
+  if (!isTauri() || !sharedPath || !hasMainStoreLocators(record)) return false
+  try {
+    await writeTextFile(sharedPath, JSON.stringify(record))
+    return true
+  } catch {
+    return false
+  }
+}
+
+function rejectAfter(promise, ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return promise
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${Math.round(ms / 1000)}s`)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+async function loadMainStoreLocator(path, { forceRemote = false, timeoutMs = SOURCE_TIMEOUT_MS } = {}) {
+  const sharedPath = getSharedMainStorePath()
+  let shared = await readSharedMainStoreJson(sharedPath)
+  let cur = getMainStoreLocators()
+
+  if (shouldAdoptMainStoreRecord(shared, cur)) {
+    saveMainStoreLocators(shared)
+    cur = shared
+  } else if (shouldAdoptMainStoreRecord(cur, shared)) {
+    if (await writeSharedMainStoreJson(sharedPath, cur)) {
+      shared = cur
+    }
+  }
+
+  const fallback = hasMainStoreLocators(shared) ? shared : (hasMainStoreLocators(cur) ? cur : null)
+
+  if (!forceRemote && hasMainStoreLocators(shared) && shared.fileDate && shared.fileDate >= localTodayISO()) {
+    return {
+      key: 'mainStoreLocator',
+      loaded: true,
+      count: Object.keys(shared.locators).length,
+      file: shared.file,
+      fileDate: shared.fileDate,
+      source: 'shared-json',
+    }
+  }
+
+  const trimmedPath = (path || '').trim()
+  if (!trimmedPath) {
+    if (fallback) {
+      return {
+        key: 'mainStoreLocator',
+        loaded: true,
+        count: Object.keys(fallback.locators).length,
+        file: fallback.file,
+        fileDate: fallback.fileDate,
+        source: 'shared-json',
+      }
+    }
+    return { key: 'mainStoreLocator', loaded: false, reason: 'no path configured' }
+  }
+
+  const driveTimeout = fallback
+    ? Math.min(Math.max(10, Math.floor(timeoutMs * 0.5)), 6_000)
+    : timeoutMs
+
+  try {
+    let next
+    if (trimmedPath.toLowerCase().endsWith('.json')) {
+      const text = await rejectAfter(readTextFile(trimmedPath), driveTimeout)
+      const parsed = parseMainStoreLocatorJson(text)
+      if (!parsed.ok) throw new Error(parsed.reason)
+      next = parsed.data
+    } else {
+      const [file, text] = await rejectAfter(
+        invoke('read_stock_report', { path: trimmedPath, prefix: MAIN_STORE_FILE_PREFIX }),
+        driveTimeout,
+      )
+      const parsed = parseMainStoreLocators(text)
+      if (!parsed.ok) throw new Error(parsed.reason)
+      next = {
+        file,
+        fileDate: mainStoreFileDate(file),
+        refreshedAt: new Date().toISOString(),
+        locators: parsed.locators,
+      }
+    }
+
+    if (shouldAdoptMainStoreRecord(next, cur)) {
+      saveMainStoreLocators(next)
+      cur = next
+    }
+    let savedToSharedJson = false
+    if (shouldAdoptMainStoreRecord(next, shared)) {
+      savedToSharedJson = await writeSharedMainStoreJson(sharedPath, next)
+      if (savedToSharedJson) shared = next
+    }
+
+    const active = hasMainStoreLocators(cur) ? cur : next
+    return {
+      key: 'mainStoreLocator',
+      loaded: true,
+      count: Object.keys(active.locators).length,
+      file: active.file,
+      fileDate: active.fileDate,
+      source: 'drive',
+      savedToSharedJson,
+    }
+  } catch (e) {
+    const reason = e?.message || String(e)
+    if (fallback) {
+      return {
+        key: 'mainStoreLocator',
+        loaded: true,
+        count: Object.keys(fallback.locators).length,
+        file: fallback.file,
+        fileDate: fallback.fileDate,
+        source: 'shared-json',
+        driveError: reason,
+      }
+    }
+    return { key: 'mainStoreLocator', loaded: false, reason }
+  }
+}
+
+export async function refreshSource(key, path, options = {}) {
+  if (key === 'mainStoreLocator') {
+    const res = await loadMainStoreLocator(path, options)
+    if (res.loaded) emitDataRefreshed(res)
+    return res
+  }
   if (!path) return { key, loaded: false, reason: 'no path configured' }
   try {
     let res
@@ -192,25 +345,6 @@ export async function refreshSource(key, path) {
         res = { key, loaded: true, count: lots.length, reportDate, file }
         break
       }
-      case 'mainStoreLocator': {
-        const [file, text] = await invoke('read_stock_report', { path, prefix: MAIN_STORE_FILE_PREFIX })
-        const parsed = parseMainStoreLocators(text)
-        if (!parsed.ok) {
-          res = { key, loaded: false, reason: parsed.reason }
-          break
-        }
-        const fileDate = mainStoreFileDate(file)
-        const cur = getMainStoreLocators()
-        const changed =
-          cur.file !== file ||
-          cur.fileDate !== fileDate ||
-          JSON.stringify(cur.locators) !== JSON.stringify(parsed.locators)
-        if (changed) {
-          saveMainStoreLocators({ file, fileDate, refreshedAt: new Date().toISOString(), locators: parsed.locators })
-        }
-        res = { key, loaded: true, count: Object.keys(parsed.locators).length, file }
-        break
-      }
       default:
         res = { key, loaded: false, reason: `unknown source '${key}'` }
     }
@@ -249,14 +383,14 @@ export async function autoLoad({ onProgress, timeoutMs = SOURCE_TIMEOUT_MS } = {
   const labelFor = { phq: 'PHQ', location: 'Location', mobileShelf: 'Mobile Shelf',
                      ev54Drugs: 'EV54 Drugs', gtin: 'GTIN', stockReport: 'Stock Report', mainStoreLocator: 'Main Store locator' }
 
-  const configured = DATA_SOURCE_KEYS.filter(key => Boolean(paths[key]))
+  const configured = DATA_SOURCE_KEYS.filter(key => Boolean(paths[key]) || key === 'mainStoreLocator')
   const total = configured.length
   let done = 0
 
   await runStorageBatch(async () => {
     await Promise.all(
       configured.map(async (key) => {
-        const r = await withTimeout(refreshSource(key, paths[key]), timeoutMs, key)
+        const r = await withTimeout(refreshSource(key, paths[key], { timeoutMs }), timeoutMs, key)
         done++
         if (r.loaded) {
           result[keyToFlag[key]] = true

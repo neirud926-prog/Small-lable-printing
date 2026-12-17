@@ -67,9 +67,73 @@ export function parseMainStoreLocators(text) {
 /** Today's file is normally out by 09:30 local time; before that, yesterday's is current. */
 export const MAIN_STORE_READY_MINUTES = 9 * 60 + 30
 
-export function mainStoreFileIsDue(fileDate, now = new Date()) {
+export function localTodayISO(now = new Date()) {
   const pad = n => String(n).padStart(2, '0')
-  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+export function mainStoreFileIsDue(fileDate, now = new Date()) {
+  const today = localTodayISO(now)
   const afterReady = now.getHours() * 60 + now.getMinutes() >= MAIN_STORE_READY_MINUTES
   return afterReady && (!fileDate || fileDate < today)
+}
+
+export function hasMainStoreLocators(record) {
+  return Boolean(record && record.locators && typeof record.locators === 'object' && Object.keys(record.locators).length > 0)
+}
+
+export function mainStoreRecordSame(a, b) {
+  if (!a || !b) return false
+  return (
+    (a.file || '') === (b.file || '') &&
+    (a.fileDate || null) === (b.fileDate || null) &&
+    JSON.stringify(a.locators || {}) === JSON.stringify(b.locators || {})
+  )
+}
+
+export function shouldAdoptMainStoreRecord(candidate, current) {
+  if (!hasMainStoreLocators(candidate)) return false
+  if (!hasMainStoreLocators(current)) return true
+  const cDate = candidate.fileDate || null
+  const curDate = current.fileDate || null
+  if (cDate && curDate) {
+    if (cDate > curDate) return true
+    if (cDate < curDate) return false
+  } else if (cDate && !curDate) {
+    return true
+  } else if (!cDate && curDate) {
+    return false
+  }
+  return !mainStoreRecordSame(candidate, current)
+}
+
+/**
+ * Parses a shared `main-store-locator.json` payload.
+ * @returns {{ ok: true, data: { file: string, fileDate: string | null, refreshedAt: string | null, locators: Record<string, string> } } | { ok: false, reason: string }}
+ */
+export function parseMainStoreLocatorJson(text) {
+  let obj
+  try {
+    obj = JSON.parse(String(text || ''))
+  } catch (e) {
+    return { ok: false, reason: `invalid JSON: ${e?.message || e}` }
+  }
+  if (!obj || typeof obj !== 'object' || !obj.locators || typeof obj.locators !== 'object' || Array.isArray(obj.locators)) {
+    return { ok: false, reason: 'JSON missing locators map' }
+  }
+  const locators = {}
+  for (const [code, place] of Object.entries(obj.locators)) {
+    const k = String(code || '').trim().toUpperCase()
+    const v = String(place || '').trim()
+    if (k && v) locators[k] = v
+  }
+  if (Object.keys(locators).length === 0) {
+    return { ok: false, reason: 'JSON has no locators' }
+  }
+  const file = typeof obj.file === 'string' ? obj.file : ''
+  const fileDate = (typeof obj.fileDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.fileDate))
+    ? obj.fileDate
+    : mainStoreFileDate(file)
+  const refreshedAt = typeof obj.refreshedAt === 'string' ? obj.refreshedAt : null
+  return { ok: true, data: { file, fileDate, refreshedAt, locators } }
 }

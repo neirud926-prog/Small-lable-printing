@@ -97,10 +97,16 @@ export default function Settings({ navigate }) {
 
   const handleSingleRefresh = async (key, label) => {
     setRefreshingKey(key)
-    const r = await refreshSource(key, dataPaths[key])
+    const r = await refreshSource(key, dataPaths[key], { forceRemote: true })
     setRefreshingKey(null)
+    const dateTag = r.reportDate ? ` (report ${r.reportDate})` : r.fileDate ? ` (${r.fileDate})` : ''
+    const sourceTag = r.source === 'shared-json'
+      ? (r.driveError ? ' · from shared JSON (drive unavailable)' : ' · from shared JSON')
+      : r.savedToSharedJson
+        ? ' · saved to shared JSON'
+        : ''
     const msg = r.loaded
-      ? `✓ ${label}: ${r.count ?? 0} rows${r.reportDate ? ` (report ${r.reportDate})` : ''}`
+      ? `✓ ${label}: ${r.count ?? 0} rows${dateTag}${sourceTag}`
       : `✗ ${label}: ${r.reason}`
     setRowMsg(m => ({ ...m, [key]: msg }))
     setTimeout(() => setRowMsg(m => ({ ...m, [key]: '' })), 6000)
@@ -730,7 +736,7 @@ export default function Settings({ navigate }) {
               { key: 'ev54Drugs',   label: 'EV54 Drugs',      hint: '.xls/.xlsx', filters: [{ name: 'Excel',  extensions: ['xls','xlsx'] }] },
               { key: 'gtin',        label: 'GTIN Database',   hint: '.accdb',     filters: [{ name: 'Access', extensions: ['accdb','mdb'] }] },
               { key: 'stockReport', label: 'Stock Report (NL0-S-MAIN, with lot)', hint: 'folder or .ps/.ps1/.csv/.txt', filters: [{ name: 'Stock Report', extensions: ['ps','ps1','csv','txt'] }] },
-              { key: 'mainStoreLocator', label: 'Main Store locator', hint: 'folder (newest stock_nlt_YYYYMMDD.txt) or one .txt; re-read after 09:30 daily', filters: [{ name: 'Text', extensions: ['txt','csv'] }] },
+              { key: 'mainStoreLocator', label: 'Main Store locator', hint: 'folder (newest stock_nlt_YYYYMMDD.txt), .txt, or .json; cached to main-store-locator.json next to Data File for PCs without PMH drive access', filters: [{ name: 'Locator', extensions: ['txt','csv','json'] }] },
             ].map(({ key, label, hint, filters }) => (
               <div key={key} className="form-group" style={{ marginBottom: 10 }}>
                 <label className="form-label">{label} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({hint})</span></label>
@@ -750,7 +756,7 @@ export default function Settings({ navigate }) {
                     <button className="btn btn-ghost btn-sm" style={{ whiteSpace: 'nowrap' }}
                       onClick={() => browsePath(key, filters)}>Browse…</button>
                   )}
-                  {isTauri() && dataPaths[key] && (
+                  {isTauri() && (dataPaths[key] || key === 'mainStoreLocator') && (
                     <button
                       className="btn btn-ghost btn-sm"
                       title={`Refresh ${label}`}

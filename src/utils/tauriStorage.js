@@ -61,6 +61,12 @@ let _batchDirty  = false
 
 export function isConnected()    { return _connected }
 export function getFilePath()    { return _activePath || getDataPath() }
+export function getSiblingPath(filename) {
+  const filePath = getFilePath()
+  const i = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
+  if (i < 0) return filename
+  return `${filePath.substring(0, i)}${filePath[i]}${filename}`
+}
 export function lastWriteFailed(){ return _writeFailed }
 
 export async function init() {
